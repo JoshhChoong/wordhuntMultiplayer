@@ -1,0 +1,38 @@
+{
+  "name": "word-hunt-br",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:party\" \"npm:dev:client\"",
+    "dev:client": "vite",
+    "dev:party": "partykit dev",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "partykit deploy",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run src/shared/liveParty.integration.test.ts",
+    "test:mobile": "node scripts/mobile-ui-check.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^9.2.1",
+    "partykit": "^0.0.115",
+    "playwright": "^1.65.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "partysocket": "^1.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  }
+}

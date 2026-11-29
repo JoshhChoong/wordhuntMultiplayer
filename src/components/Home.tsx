@@ -1,0 +1,264 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
+import { useGameStore } from '../store/gameStore'
+
+const CODE_LEN = 4
+
+function extractRoomCode(raw: string): string {
+  const trimmed = raw.trim()
+  try {
+    const url = new URL(trimmed)
+    const room = url.searchParams.get('room')
+    if (room) return room.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LEN)
+  } catch {
+    // not a URL
+  }
+  const match = trimmed.match(/[?&]room=([A-Za-z]{4})/i)
+  if (match) return match[1].toUpperCase()
+  return trimmed.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LEN)
+}
+
+function roomFromUrl(): string | null {
+  const params = new URLSearchParams(window.location.search)
+  const room = params.get('room')
+  if (!room) return null
+  const code = room.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LEN)
+  return code.length === CODE_LEN ? code : null
+}
+
+export function Home() {
+  const displayName = useGameStore((s) => s.displayName)
+  const setDisplayName = useGameStore((s) => s.setDisplayName)
+  const createLobby = useGameStore((s) => s.createLobby)
+  const joinLobby = useGameStore((s) => s.joinLobby)
+  const error = useGameStore((s) => s.error)
+  const clearError = useGameStore((s) => s.clearError)
+
+  const inviteCode = roomFromUrl()
+  const [digits, setDigits] = useState(() =>
+    inviteCode ? inviteCode.split('') : ['', '', '', ''],
+  )
+  const [nameError, setNameError] = useState(false)
+  const nameRef = useRef<HTMLInputElement | null>(null)
+  const inputsRef = useRef<(HTMLInputElement | null)[]>([])
+
+  // Invite links: prefill the code and focus the name field — never auto-join as "Player"
+  useEffect(() => {
+    if (!inviteCode) return
+    setDigits(inviteCode.split(''))
+    const id = window.setTimeout(() => nameRef.current?.focus(), 50)
+    return () => clearTimeout(id)
+  }, [inviteCode])
+
+  const requireName = useCallback(() => {
+    if (displayName.trim().length > 0) {
+      setNameError(false)
+      return true
+    }
+    setNameError(true)
+    nameRef.current?.focus()
+    return false
+  }, [displayName])
+
+  const tryJoin = useCallback(
+    (code: string) => {
+      if (code.length !== CODE_LEN) return
+      if (!requireName()) return
+      clearError()
+      joinLobby(code)
+    },
+    [requireName, clearError, joinLobby],
+  )
+
+  const onDigitChange = (index: number, value: string) => {
+    clearError()
+    if (value.length > 1) {
+      const code = extractRoomCode(value)
+      const next = code
+        .padEnd(CODE_LEN, ' ')
+        .slice(0, CODE_LEN)
+        .split('')
+        .map((c) => (c === ' ' ? '' : c))
+      setDigits(next)
+      if (code.length === CODE_LEN) tryJoin(code)
+      return
+    }
+
+    const ch = value.toUpperCase().replace(/[^A-Z]/g, '')
+    const next = [...digits]
+    next[index] = ch
+    setDigits(next)
+    if (ch && index < CODE_LEN - 1) {
+      inputsRef.current[index + 1]?.focus()
+    }
+    const code = next.join('')
+    if (code.length === CODE_LEN && next.every(Boolean)) tryJoin(code)
+  }
+
+  const onKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !digits[index] && index > 0) {
+      inputsRef.current[index - 1]?.focus()
+    }
+  }
+
+  const onPaste = (e: ClipboardEvent) => {
+    const text = e.clipboardData.getData('text')
+    const code = extractRoomCode(text)
+    if (code.length > 0) {
+      e.preventDefault()
+      const next = code
+        .padEnd(CODE_LEN, ' ')
+        .slice(0, CODE_LEN)
+        .split('')
+        .map((c) => (c === ' ' ? '' : c))
+      setDigits(next)
+      if (code.length === CODE_LEN) tryJoin(code)
+    }
+  }
+
+  const canAct = displayName.trim().length > 0
+  const pendingCode = digits.every(Boolean) ? digits.join('') : inviteCode
+
+  const onCreateLobby = () => {
+    if (!requireName()) return
+    clearError()
+    createLobby()
+  }
+
+  const onJoinInvite = (e?: FormEvent) => {
+    e?.preventDefault()
+    if (!pendingCode || pendingCode.length !== CODE_LEN) return
+    tryJoin(pendingCode)
+  }
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-5 py-10 sm:gap-10 sm:px-6 sm:py-12">
+      <header className="text-center">
+        <p className="font-display text-[clamp(2.5rem,10vw,3.75rem)] leading-none tracking-tight text-ink">
+          Word Hunt
+        </p>
+        <p className="mt-2 font-display text-lg text-ember sm:text-xl">
+          Battle Royale
+        </p>
+        <p className="mx-auto mt-3 max-w-xs text-sm text-ink/60 sm:mt-4">
+          {inviteCode
+            ? `You've been invited to room ${inviteCode}. Enter a name to join.`
+            : 'Swipe words. Survive the wave. Last player standing wins.'}
+        </p>
+      </header>
+
+      <form className="flex flex-col gap-8" onSubmit={onJoinInvite}>
+        <label className="flex flex-col gap-2">
+          <span className="text-xs font-semibold uppercase tracking-widest text-ink/50">
+            Display name
+          </span>
+          <input
+            ref={nameRef}
+            className={`min-h-12 rounded-xl border bg-white/80 px-4 py-3 text-base text-ink outline-none ring-ember/40 focus:ring-2 ${
+              nameError ? 'border-danger ring-2 ring-danger/30' : 'border-ink/15'
+            }`}
+            value={displayName}
+            maxLength={16}
+            placeholder="Your name"
+            autoComplete="nickname"
+            enterKeyHint={inviteCode ? 'go' : 'done'}
+            autoFocus={!!inviteCode && !displayName.trim()}
+            onChange={(e) => {
+              setDisplayName(e.target.value)
+              if (e.target.value.trim()) setNameError(false)
+            }}
+          />
+          {nameError && (
+            <span className="text-sm text-danger" role="alert">
+              Enter a display name to continue
+            </span>
+          )}
+        </label>
+
+        {inviteCode ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-center text-xs font-semibold uppercase tracking-widest text-ink/45">
+              Room {inviteCode}
+            </p>
+            <button
+              type="submit"
+              className="min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25 transition hover:brightness-110"
+            >
+              Join Lobby
+            </button>
+            <button
+              type="button"
+              onClick={onCreateLobby}
+              className="min-h-11 text-sm font-semibold text-ink/50 hover:text-ink"
+            >
+              Or create your own lobby
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <button
+              type="button"
+              onClick={onCreateLobby}
+              className="min-h-12 rounded-xl bg-ink px-4 py-3.5 text-base font-semibold text-cream transition hover:bg-ink/90"
+            >
+              Create Lobby
+            </button>
+
+            <div className="relative flex items-center gap-3">
+              <div className="h-px flex-1 bg-ink/10" />
+              <span className="text-xs uppercase tracking-widest text-ink/40">
+                or join
+              </span>
+              <div className="h-px flex-1 bg-ink/10" />
+            </div>
+
+            <div
+              className="flex justify-center gap-2 sm:gap-2.5"
+              onPaste={onPaste}
+            >
+              {digits.map((d, i) => (
+                <input
+                  key={i}
+                  ref={(el) => {
+                    inputsRef.current[i] = el
+                  }}
+                  className="h-14 w-12 rounded-xl border border-ink/15 bg-white/80 text-center font-display text-2xl uppercase text-ink outline-none ring-ember/40 focus:ring-2 sm:h-14 sm:w-14"
+                  value={d}
+                  maxLength={1}
+                  inputMode="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  onChange={(e) => onDigitChange(i, e.target.value)}
+                  onKeyDown={(e) => onKeyDown(i, e)}
+                  aria-label={`Room code digit ${i + 1}`}
+                />
+              ))}
+            </div>
+
+            {canAct && digits.every(Boolean) && (
+              <button
+                type="submit"
+                className="min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white"
+              >
+                Join {digits.join('')}
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+
+      {error && (
+        <p className="text-center text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", "Georgia", serif;
+  --font-sans: "Nunito Sans", "Segoe UI", sans-serif;
+
+  --color-cream: #f3efe6;
+  --color-ink: #1c2a24;
+  --color-ember: #e85d3a;
+  --color-forest: #2f6b4f;
+  --color-danger: #c62828;
+  --color-tile: #faf7f0;
+}
+
+@layer base {
+  html {
+    /* Fill notch / home-indicator devices */
+    height: 100%;
+    height: -webkit-fill-available;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+  }
+
+  #root {
+    /* Notch / home-indicator insets without fighting component padding */
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background:
+      radial-gradient(ellipse 120% 80% at 10% -10%, #ffe8d6 0%, transparent 55%),
+      radial-gradient(ellipse 90% 70% at 100% 0%, #d9efe4 0%, transparent 50%),
+      linear-gradient(165deg, #f3efe6 0%, #e8e2d4 48%, #dfece6 100%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    /* Reduce accidental double-tap zoom on controls */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+  }
+
+  /* Keep form controls ≥16px to avoid iOS focus zoom */
+  input,
+  select,
+  textarea,
+  button {
+    font-size: 16px;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .board-surface {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+@keyframes score-pop-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.05);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.95);
+  }
+}
+
+.score-pop-bubble {
+  animation: score-pop-rise 1.5s ease-out forwards;
+}

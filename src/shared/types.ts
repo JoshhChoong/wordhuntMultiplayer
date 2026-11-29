@@ -1,0 +1,78 @@
+/** Tile coordinate on the 4x4 board */
+export type TileCoord = [row: number, col: number]
+
+export type PlayerStatus = 'active' | 'eliminated'
+
+export type MatchPhase = 'lobby' | 'countdown' | 'playing' | 'finished'
+
+export interface PlayerState {
+  id: string
+  name: string
+  score: number
+  wordsFound: string[]
+  longestWord: string
+  lastScoreAt: number
+  status: PlayerStatus
+  eliminatedAtWave?: number
+}
+
+export interface RoomState {
+  code: string
+  hostId: string
+  phase: MatchPhase
+  players: PlayerState[]
+  board: string[][] | null
+  wave: number
+  waveEndsAt: number
+  countdownEndsAt: number
+  /** Words found by anyone on the current board (for duplicate prevention per-player still applies) */
+  boardWordsFound: string[]
+  /** All valid words on the current board (sent at end for solver recap) */
+  allPossibleWords: string[]
+  /** Refresh board every N waves (0 = never) */
+  boardRefreshEvery: number
+  winnerId: string | null
+  /** Accumulated missed words across boards for final recap */
+  missedWordsRecap: string[]
+}
+
+/** Client → Server */
+export type ClientMessage =
+  | { type: 'JOIN'; name: string }
+  | { type: 'START_MATCH' }
+  | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
+  | { type: 'PLAY_AGAIN' }
+  | { type: 'SET_BOARD_REFRESH'; every: number }
+
+/** Server → Client */
+export type ServerMessage =
+  | { type: 'STATE_UPDATE'; state: RoomState; yourId: string }
+  | {
+      type: 'WORD_RESULT'
+      ok: boolean
+      word: string
+      points?: number
+      reason?: string
+    }
+  | {
+      type: 'SCORE_POP'
+      playerId: string
+      word: string
+      points: number
+      wordLen: number
+    }
+  | { type: 'ERROR'; message: string }
+
+export interface ScorePop {
+  id: string
+  playerId: string
+  word: string
+  points: number
+  wordLen: number
+  at: number
+}
+
+export const WAVE_DURATION_MS = 30_000
+export const COUNTDOWN_MS = 3_000
+export const MIN_BOARD_WORDS = 40
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ' // excludes I, O, L
