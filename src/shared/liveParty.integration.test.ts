@@ -1,11 +1,11 @@
 /**
- * Live PartyKit workflow tests. Skips automatically if :1999 is down.
+ * Live PartyServer workflow tests. Skips automatically if :8787 is down.
  */
 import { describe, expect, it } from 'vitest'
 import PartySocket from 'partysocket'
 import type { ServerMessage, RoomState, TileCoord } from './types'
 
-const HOST = process.env.VITE_PARTYKIT_HOST ?? '127.0.0.1:1999'
+const HOST = process.env.VITE_PARTYKIT_HOST ?? '127.0.0.1:8787'
 
 async function partykitUp(): Promise<boolean> {
   try {

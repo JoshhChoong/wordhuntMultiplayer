@@ -7,7 +7,7 @@ describe('resolvePartyHost', () => {
     vi.resetModules()
   })
 
-  it('uses LAN hostname:1999 when page is opened via LAN IP in dev', async () => {
+  it('uses LAN hostname:8787 when page is opened via LAN IP in dev', async () => {
     vi.stubGlobal('window', {
       location: {
         hostname: '192.168.1.71',
@@ -15,24 +15,24 @@ describe('resolvePartyHost', () => {
         protocol: 'http:',
       },
     })
-    vi.stubEnv('VITE_PARTYKIT_HOST', '127.0.0.1:1999')
+    vi.stubEnv('VITE_PARTYKIT_HOST', '127.0.0.1:8787')
     vi.stubEnv('PROD', false)
     const { resolvePartyHost } = await import('./partyHost')
-    expect(resolvePartyHost()).toBe('192.168.1.71:1999')
+    expect(resolvePartyHost()).toBe('192.168.1.71:8787')
   })
 
-  it('uses partykit page host when served from partykit.dev', async () => {
+  it('uses workers.dev page host when served from the Worker', async () => {
     vi.stubGlobal('window', {
       location: {
-        hostname: 'word-hunt-br.foo.partykit.dev',
-        host: 'word-hunt-br.foo.partykit.dev',
+        hostname: 'word-hunt-br.foo.workers.dev',
+        host: 'word-hunt-br.foo.workers.dev',
         protocol: 'https:',
       },
     })
     vi.stubEnv('VITE_PARTYKIT_HOST', '')
     vi.stubEnv('PROD', true)
     const { resolvePartyHost } = await import('./partyHost')
-    expect(resolvePartyHost()).toBe('word-hunt-br.foo.partykit.dev')
+    expect(resolvePartyHost()).toBe('word-hunt-br.foo.workers.dev')
   })
 
   it('uses VITE_PARTYKIT_HOST on Vercel (does NOT use vercel.app)', async () => {
@@ -43,13 +43,13 @@ describe('resolvePartyHost', () => {
         protocol: 'https:',
       },
     })
-    vi.stubEnv('VITE_PARTYKIT_HOST', 'word-hunt-br.foo.partykit.dev')
+    vi.stubEnv('VITE_PARTYKIT_HOST', 'word-hunt-br.foo.workers.dev')
     vi.stubEnv('PROD', true)
     const { resolvePartyHost } = await import('./partyHost')
-    expect(resolvePartyHost()).toBe('word-hunt-br.foo.partykit.dev')
+    expect(resolvePartyHost()).toBe('word-hunt-br.foo.workers.dev')
   })
 
-  it('returns empty on Vercel when PartyKit env is missing', async () => {
+  it('returns empty on Vercel when Worker env is missing', async () => {
     vi.stubGlobal('window', {
       location: {
         hostname: 'wordhunt-multiplayer.vercel.app',
@@ -57,7 +57,7 @@ describe('resolvePartyHost', () => {
         protocol: 'https:',
       },
     })
-    vi.stubEnv('VITE_PARTYKIT_HOST', '127.0.0.1:1999')
+    vi.stubEnv('VITE_PARTYKIT_HOST', '127.0.0.1:8787')
     vi.stubEnv('PROD', true)
     const { resolvePartyHost } = await import('./partyHost')
     expect(resolvePartyHost()).toBe('')
@@ -71,9 +71,9 @@ describe('resolvePartyHost', () => {
         protocol: 'http:',
       },
     })
-    vi.stubEnv('VITE_PARTYKIT_HOST', '127.0.0.1:1999')
+    vi.stubEnv('VITE_PARTYKIT_HOST', '127.0.0.1:8787')
     vi.stubEnv('PROD', false)
     const { resolvePartyHost } = await import('./partyHost')
-    expect(resolvePartyHost()).toBe('127.0.0.1:1999')
+    expect(resolvePartyHost()).toBe('127.0.0.1:8787')
   })
 })

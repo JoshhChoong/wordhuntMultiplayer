@@ -1,4 +1,5 @@
-import type * as Party from 'partykit/server'
+/// <reference types="@cloudflare/workers-types" />
+import { Server, routePartykitRequest, type Connection } from 'partyserver'
 import {
   pickEliminationVictim,
   shouldRefreshBoard,
@@ -18,15 +19,31 @@ import type {
 } from '../src/shared/types'
 import { COUNTDOWN_MS, WAVE_DURATION_MS } from '../src/shared/types'
 
-export default class WordHuntRoom implements Party.Server {
-  private state: RoomState
+export type Env = {
+  Main: DurableObjectNamespace<WordHuntRoom>
+}
+
+export class WordHuntRoom extends Server<Env> {
+  private state: RoomState = this.emptyLobby('WAIT')
   private waveTimer: ReturnType<typeof setTimeout> | null = null
   private countdownTimer: ReturnType<typeof setTimeout> | null = null
-  /** Words found by each player on the *current* board only (duplicates reset on refresh) */
   private currentBoardFound = new Map<string, Set<string>>()
+  private booted = false
 
-  constructor(readonly room: Party.Room) {
-    this.state = this.emptyLobby(room.id.toUpperCase())
+  // Keep the DO awake while a lobby/match is live. Hibernation wiped in-memory
+  // players/timers so a second joiner could reset the room to "only me".
+  static options = { hibernate: false }
+
+  private ensureBooted() {
+    if (this.booted) return
+    this.booted = true
+    const code = String(this.name ?? 'ROOM').toUpperCase()
+    // Never clobber an already-populated in-memory lobby on re-entry
+    if (this.state.players.length > 0 || this.state.phase !== 'lobby') {
+      this.state.code = code
+      return
+    }
+    this.state = this.emptyLobby(code)
   }
 
   private emptyLobby(code: string): RoomState {
@@ -47,7 +64,8 @@ export default class WordHuntRoom implements Party.Server {
     }
   }
 
-  onConnect(conn: Party.Connection, _ctx: Party.ConnectionContext) {
+  onConnect(conn: Connection) {
+    this.ensureBooted()
     this.send(conn, {
       type: 'STATE_UPDATE',
       state: this.publicState(),
@@ -55,7 +73,8 @@ export default class WordHuntRoom implements Party.Server {
     })
   }
 
-  onClose(conn: Party.Connection) {
+  onClose(conn: Connection) {
+    this.ensureBooted()
     const id = conn.id
     const idx = this.state.players.findIndex((p) => p.id === id)
     if (idx === -1) return
@@ -69,7 +88,6 @@ export default class WordHuntRoom implements Party.Server {
       return
     }
 
-    // Mid-match disconnect → treat as eliminated
     const player = this.state.players[idx]
     if (player.status === 'active') {
       player.status = 'eliminated'
@@ -78,10 +96,13 @@ export default class WordHuntRoom implements Party.Server {
     }
   }
 
-  async onMessage(message: string, sender: Party.Connection) {
+  // PartyServer swaps arg order vs PartyKit: (connection, message)
+  async onMessage(sender: Connection, message: string | ArrayBuffer) {
+    this.ensureBooted()
+    const text = typeof message === 'string' ? message : new TextDecoder().decode(message)
     let msg: ClientMessage
     try {
-      msg = JSON.parse(message) as ClientMessage
+      msg = JSON.parse(text) as ClientMessage
     } catch {
       this.send(sender, { type: 'ERROR', message: 'Invalid message' })
       return
@@ -106,7 +127,7 @@ export default class WordHuntRoom implements Party.Server {
     }
   }
 
-  private handleJoin(conn: Party.Connection, name: string) {
+  private handleJoin(conn: Connection, name: string) {
     const trimmed = name.trim().slice(0, 16)
     if (!trimmed) {
       this.send(conn, { type: 'ERROR', message: 'Name required' })
@@ -120,8 +141,6 @@ export default class WordHuntRoom implements Party.Server {
       return
     }
 
-    // Lobby → active player. Mid-match / finished → spectator (can watch, not swipe).
-    // Each PartyKit room id is an independent lobby; late join never blocks other rooms.
     const inLobby = this.state.phase === 'lobby'
     const player: PlayerState = {
       id: conn.id,
@@ -138,7 +157,7 @@ export default class WordHuntRoom implements Party.Server {
     this.broadcastState()
   }
 
-  private handleStart(conn: Party.Connection) {
+  private handleStart(conn: Connection) {
     if (conn.id !== this.state.hostId) {
       this.send(conn, { type: 'ERROR', message: 'Only host can start' })
       return
@@ -165,7 +184,6 @@ export default class WordHuntRoom implements Party.Server {
     }
     this.broadcastState()
 
-    // Warm trie + deal board during countdown so wave 1 starts instantly
     const prepared = Promise.resolve().then(() => {
       getDictionaryTrie()
       return generateValidBoard()
@@ -182,7 +200,9 @@ export default class WordHuntRoom implements Party.Server {
   private applyFreshBoard(board: string[][], words: string[]) {
     if (this.state.board && this.state.allPossibleWords.length) {
       const found = new Set(
-        this.state.players.flatMap((p) => p.wordsFound.map((w) => w.toLowerCase())),
+        this.state.players.flatMap((p) =>
+          p.wordsFound.map((w) => w.toLowerCase()),
+        ),
       )
       for (const w of this.state.allPossibleWords) {
         if (!found.has(w) && !this.state.missedWordsRecap.includes(w)) {
@@ -262,10 +282,11 @@ export default class WordHuntRoom implements Party.Server {
     this.state.phase = 'finished'
     this.state.winnerId = winnerId
 
-    // Final missed words: current board words nobody found
     if (this.state.allPossibleWords.length) {
       const found = new Set(
-        this.state.players.flatMap((p) => p.wordsFound.map((w) => w.toLowerCase())),
+        this.state.players.flatMap((p) =>
+          p.wordsFound.map((w) => w.toLowerCase()),
+        ),
       )
       for (const w of this.state.allPossibleWords) {
         if (!found.has(w) && !this.state.missedWordsRecap.includes(w)) {
@@ -273,14 +294,13 @@ export default class WordHuntRoom implements Party.Server {
         }
       }
     }
-    // Sort missed by length desc for recap
     this.state.missedWordsRecap.sort(
       (a, b) => b.length - a.length || a.localeCompare(b),
     )
     this.broadcastState()
   }
 
-  private handleSubmit(conn: Party.Connection, word: string, path: TileCoord[]) {
+  private handleSubmit(conn: Connection, word: string, path: TileCoord[]) {
     if (this.state.phase !== 'playing' || !this.state.board) {
       this.send(conn, {
         type: 'WORD_RESULT',
@@ -367,7 +387,6 @@ export default class WordHuntRoom implements Party.Server {
       word: normalized,
       points,
     })
-    // Notify all clients so standings can show a score bubble
     const pop = JSON.stringify({
       type: 'SCORE_POP',
       playerId: player.id,
@@ -375,13 +394,13 @@ export default class WordHuntRoom implements Party.Server {
       points,
       wordLen: normalized.length,
     } satisfies ServerMessage)
-    for (const c of this.room.getConnections()) {
+    for (const c of this.getConnections()) {
       c.send(pop)
     }
     this.broadcastState()
   }
 
-  private handlePlayAgain(conn: Party.Connection) {
+  private handlePlayAgain(conn: Connection) {
     if (conn.id !== this.state.hostId) {
       this.send(conn, { type: 'ERROR', message: 'Only host can restart' })
       return
@@ -405,7 +424,7 @@ export default class WordHuntRoom implements Party.Server {
     this.broadcastState()
   }
 
-  private handleSetRefresh(conn: Party.Connection, every: number) {
+  private handleSetRefresh(conn: Connection, every: number) {
     if (conn.id !== this.state.hostId) return
     if (this.state.phase !== 'lobby') return
     this.state.boardRefreshEvery = Math.max(0, Math.min(10, Math.floor(every)))
@@ -413,7 +432,6 @@ export default class WordHuntRoom implements Party.Server {
   }
 
   private publicState(): RoomState {
-    // During play, don't leak full solver list to clients (only at finish)
     if (this.state.phase === 'playing' || this.state.phase === 'countdown') {
       return { ...this.state, allPossibleWords: [], missedWordsRecap: [] }
     }
@@ -422,7 +440,9 @@ export default class WordHuntRoom implements Party.Server {
 
   private broadcastState() {
     const state = this.publicState()
-    for (const conn of this.room.getConnections()) {
+    // Snapshot connections — DO iterators can be sensitive during join/leave
+    const conns = [...this.getConnections()]
+    for (const conn of conns) {
       this.send(conn, {
         type: 'STATE_UPDATE',
         state,
@@ -431,7 +451,7 @@ export default class WordHuntRoom implements Party.Server {
     }
   }
 
-  private send(conn: Party.Connection, msg: ServerMessage) {
+  private send(conn: Connection, msg: ServerMessage) {
     conn.send(JSON.stringify(msg))
   }
 
@@ -447,4 +467,11 @@ export default class WordHuntRoom implements Party.Server {
   }
 }
 
-WordHuntRoom satisfies Party.Worker
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return (
+      (await routePartykitRequest(request, env)) ||
+      new Response('Word Hunt PartyServer', { status: 200 })
+    )
+  },
+} satisfies ExportedHandler<Env>

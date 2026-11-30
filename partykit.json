@@ -1,9 +1,0 @@
-{
-  "name": "word-hunt-br",
-  "main": "party/server.ts",
-  "compatibilityDate": "2024-01-01",
-  "serve": {
-    "path": "dist",
-    "singlePageApp": true
-  }
-}

@@ -1,5 +1,5 @@
 /**
- * Simulates a phone on LAN: page host 192.168.1.71:5173 must talk to :1999 on that IP,
+ * Simulates a phone on LAN: page host 192.168.1.71:5173 must talk to :8787 on that IP,
  * never 127.0.0.1. Then joins a real PartyKit room through the machine's LAN address.
  */
 import os from 'os'
@@ -29,18 +29,18 @@ function resolvePartyHost(pageHostname, envHost, prod = false) {
     }
     return pageHostname
   }
-  if (isLocalHost) return fromEnv || '127.0.0.1:1999'
+  if (isLocalHost) return fromEnv || '127.0.0.1:8787'
   if (fromEnv && !fromEnv.includes('127.0.0.1') && !fromEnv.includes('localhost')) {
     return fromEnv
   }
-  return `${pageHostname}:1999`
+  return `${pageHostname}:8787`
 }
 
 // Unit-style assertions (mirror partyHost.ts)
 const cases = [
-  ['192.168.1.71', '127.0.0.1:1999', false, '192.168.1.71:1999'],
-  ['127.0.0.1', '127.0.0.1:1999', false, '127.0.0.1:1999'],
-  ['word-hunt-br.x.partykit.dev', '127.0.0.1:1999', true, 'word-hunt-br.x.partykit.dev'],
+  ['192.168.1.71', '127.0.0.1:8787', false, '192.168.1.71:8787'],
+  ['127.0.0.1', '127.0.0.1:8787', false, '127.0.0.1:8787'],
+  ['word-hunt-br.x.partykit.dev', '127.0.0.1:8787', true, 'word-hunt-br.x.partykit.dev'],
 ]
 for (const [host, env, prod, want] of cases) {
   const got = resolvePartyHost(host, env, prod)
@@ -54,7 +54,7 @@ if (!lan) {
   process.exit(0)
 }
 
-const partyHost = `${lan}:1999`
+const partyHost = `${lan}:8787`
 const room = 'LANX'
 console.log('trying PartyKit via', partyHost)
 

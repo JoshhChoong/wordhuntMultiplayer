@@ -335,7 +335,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const onVercel = window.location.hostname.includes('vercel.app')
       set({
         error: onVercel
-          ? `Can't reach PartyKit at ${host}. Set VITE_PARTYKIT_HOST in Vercel to your *.partykit.dev host and redeploy.`
+          ? `Can't reach PartyServer at ${host}. Set VITE_PARTYKIT_HOST in Vercel to your *.workers.dev host and redeploy.`
           : `Connection failed (${host}). On phones open the Wi‑Fi URL (not localhost).`,
         connecting: false,
         connected: false,
