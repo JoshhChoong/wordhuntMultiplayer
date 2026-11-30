@@ -386,14 +386,15 @@ export function Home() {
       )}
       </div>
 
-      <footer className="pt-6 text-center">
+      <footer className="pt-6 text-center text-sm text-ink/50">
+        Find a lobby or leave feedback:{' '}
         <a
           href="https://discord.gg/bpuXcGk5n"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm font-semibold text-ink/50 underline-offset-2 hover:text-ink hover:underline"
+          className="font-semibold break-all underline-offset-2 hover:text-ink hover:underline"
         >
-          Find a lobby
+          https://discord.gg/bpuXcGk5n
         </a>
       </footer>
     </div>
