@@ -156,7 +156,6 @@ export class WordHuntRoom extends Server<Env> {
       countdownEndsAt: 0,
       boardWordsFound: [],
       allPossibleWords: [],
-      boardRefreshEvery: 2,
       isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
@@ -347,11 +346,11 @@ export class WordHuntRoom extends Server<Env> {
         case 'PLAY_AGAIN':
           this.handlePlayAgain(conn)
           break
-        case 'SET_BOARD_REFRESH':
-          this.handleSetRefresh(conn, msg.every)
-          break
         case 'SET_PRIVATE':
           this.handleSetPrivate(conn, msg.isPrivate)
+          break
+        case 'KICK':
+          this.handleKick(conn, msg.playerId)
           break
         case 'CHAT':
           this.handleChat(conn, msg.text)
@@ -530,8 +529,7 @@ export class WordHuntRoom extends Server<Env> {
     this.state.wave = wave
 
     const shouldRefresh =
-      shouldRefreshBoard(wave, this.state.boardRefreshEvery, freshBoard) ||
-      !this.state.board
+      shouldRefreshBoard(wave, freshBoard) || !this.state.board
 
     if (shouldRefresh) {
       const previous = this.state.board
@@ -729,13 +727,11 @@ export class WordHuntRoom extends Server<Env> {
       status: 'active' as const,
       eliminatedAtWave: undefined,
     }))
-    const refresh = this.state.boardRefreshEvery
     const isPrivate = this.state.isPrivate ?? false
     const chat = this.state.chat ?? []
     this.state = this.emptyLobby(this.state.code)
     this.state.hostId = conn.id
     this.state.players = players
-    this.state.boardRefreshEvery = refresh
     this.state.isPrivate = isPrivate
     this.state.chat = chat
     this.currentBoardFound.clear()
@@ -744,18 +740,50 @@ export class WordHuntRoom extends Server<Env> {
     void this.syncLobbyDirectory()
   }
 
-  private handleSetRefresh(conn: Connection, every: number) {
-    if (conn.id !== this.state.hostId) return
-    if (this.state.phase !== 'lobby') return
-    this.state.boardRefreshEvery = Math.max(0, Math.min(10, Math.floor(every)))
-    this.touchActivity()
-    this.broadcastState()
-  }
-
   private handleSetPrivate(conn: Connection, isPrivate: boolean) {
     if (conn.id !== this.state.hostId) return
     if (this.state.phase !== 'lobby') return
     this.state.isPrivate = Boolean(isPrivate)
+    this.touchActivity()
+    this.broadcastState()
+    void this.syncLobbyDirectory()
+  }
+
+  /** Host removes a lobby member and closes their connection. */
+  private handleKick(conn: Connection, targetId: string) {
+    if (conn.id !== this.state.hostId) {
+      this.send(conn, { type: 'ERROR', message: 'Only host can kick' })
+      return
+    }
+    if (this.state.phase !== 'lobby') {
+      this.send(conn, { type: 'ERROR', message: 'Can only kick in lobby' })
+      return
+    }
+    if (!targetId || targetId === conn.id) {
+      this.send(conn, { type: 'ERROR', message: 'Cannot kick yourself' })
+      return
+    }
+    const idx = this.state.players.findIndex((p) => p.id === targetId)
+    if (idx === -1) {
+      this.send(conn, { type: 'ERROR', message: 'Player not found' })
+      return
+    }
+
+    this.state.players.splice(idx, 1)
+
+    const targetConn = [...this.getConnections()].find((c) => c.id === targetId)
+    if (targetConn) {
+      this.send(targetConn, {
+        type: 'KICKED',
+        reason: 'You were removed from the lobby by the host',
+      })
+      try {
+        targetConn.close(1000, 'kicked')
+      } catch {
+        /* ignore */
+      }
+    }
+
     this.touchActivity()
     this.broadcastState()
     void this.syncLobbyDirectory()

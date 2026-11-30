@@ -2,6 +2,7 @@ import { DICTIONARY } from './dictionary'
 import { scoreWord } from './scoring'
 import { MIN_BOARD_WORDS } from './types'
 import type { TileCoord } from './types'
+import { isAcceptableDictionaryWord } from './wordBankCriteria'
 
 export { scoreWord }
 
@@ -225,10 +226,17 @@ export class Trie {
 
 let cachedTrie: Trie | null = null
 
+/** Reset cached trie (tests that swap dictionary criteria). */
+export function clearDictionaryTrieCache(): void {
+  cachedTrie = null
+}
+
 export function getDictionaryTrie(): Trie {
   if (cachedTrie) return cachedTrie
   const trie = new Trie()
   for (const w of DICTIONARY) {
+    // Defense in depth: DICTIONARY is pre-filtered, but keep the gate here too.
+    if (!isAcceptableDictionaryWord(w)) continue
     trie.insert(w)
   }
   cachedTrie = trie
@@ -361,6 +369,57 @@ export function validatePath(
   }
 
   return spelled === normalized
+}
+
+/**
+ * Find one legal path that spells `word` on the board (8-dir, no reuse).
+ * Used for post-game word → connection previews.
+ */
+export function findWordPath(
+  board: string[][],
+  word: string,
+): TileCoord[] | null {
+  const normalized = word.toLowerCase().replace(/[^a-z]/g, '')
+  if (normalized.length < 3) return null
+  const n = 4
+
+  function dfs(
+    r: number,
+    c: number,
+    index: number,
+    path: TileCoord[],
+    visited: boolean[][],
+  ): TileCoord[] | null {
+    const chars = letterChars(board[r][c])
+    if (!normalized.startsWith(chars, index)) return null
+    const nextIndex = index + chars.length
+    const nextPath: TileCoord[] = [...path, [r, c]]
+    if (nextIndex === normalized.length) return nextPath
+
+    visited[r][c] = true
+    for (const [dr, dc] of DIRS) {
+      const nr = r + dr
+      const nc = c + dc
+      if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue
+      if (visited[nr][nc]) continue
+      const found = dfs(nr, nc, nextIndex, nextPath, visited)
+      if (found) {
+        visited[r][c] = false
+        return found
+      }
+    }
+    visited[r][c] = false
+    return null
+  }
+
+  const visited = Array.from({ length: n }, () => Array(n).fill(false))
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const found = dfs(r, c, 0, [], visited)
+      if (found) return found
+    }
+  }
+  return null
 }
 
 export function createRoomCode(length = 4): string {

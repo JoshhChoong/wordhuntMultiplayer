@@ -167,6 +167,7 @@ export function Home() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-5 py-10 sm:gap-10 sm:px-6 sm:py-12">
+      <div className="flex flex-1 flex-col justify-center gap-8 sm:gap-10">
       <header className="text-center">
         <p className="font-display text-[clamp(2.5rem,10vw,3.75rem)] leading-none tracking-tight text-ink">
           Word Hunt
@@ -383,6 +384,18 @@ export function Home() {
           )}
         </div>
       )}
+      </div>
+
+      <footer className="pt-6 text-center">
+        <a
+          href="https://discord.gg/bpuXcGk5n"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm font-semibold text-ink/50 underline-offset-2 hover:text-ink hover:underline"
+        >
+          Find a lobby
+        </a>
+      </footer>
     </div>
   )
 }

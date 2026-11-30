@@ -135,24 +135,16 @@ describe('compareForElimination stability across chained ties', () => {
 
 describe('shouldRefreshBoard', () => {
   it('forces refresh when asked', () => {
-    expect(shouldRefreshBoard(1, 2, true)).toBe(true)
+    expect(shouldRefreshBoard(1, true)).toBe(true)
   })
 
-  it('never refreshes when every=0', () => {
-    expect(shouldRefreshBoard(5, 0, false)).toBe(false)
+  it('keeps the opening board on wave 1', () => {
+    expect(shouldRefreshBoard(1, false)).toBe(false)
   })
 
-  it('refreshes every wave when every=1', () => {
-    expect(shouldRefreshBoard(1, 1, false)).toBe(false)
-    expect(shouldRefreshBoard(2, 1, false)).toBe(true)
-    expect(shouldRefreshBoard(3, 1, false)).toBe(true)
-  })
-
-  it('refreshes every 2 waves (wave 2, 4, …)', () => {
-    expect(shouldRefreshBoard(1, 2, false)).toBe(false)
-    expect(shouldRefreshBoard(2, 2, false)).toBe(true)
-    expect(shouldRefreshBoard(3, 2, false)).toBe(false)
-    expect(shouldRefreshBoard(4, 2, false)).toBe(true)
-    expect(shouldRefreshBoard(5, 2, false)).toBe(false)
+  it('refreshes after every elimination (wave 2+)', () => {
+    expect(shouldRefreshBoard(2, false)).toBe(true)
+    expect(shouldRefreshBoard(3, false)).toBe(true)
+    expect(shouldRefreshBoard(4, false)).toBe(true)
   })
 })

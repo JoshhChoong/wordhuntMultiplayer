@@ -9,8 +9,8 @@ export function Lobby() {
   const connecting = useGameStore((s) => s.connecting)
   const startMatch = useGameStore((s) => s.startMatch)
   const copyInviteLink = useGameStore((s) => s.copyInviteLink)
-  const setBoardRefresh = useGameStore((s) => s.setBoardRefresh)
   const setPrivate = useGameStore((s) => s.setPrivate)
+  const kickPlayer = useGameStore((s) => s.kickPlayer)
   const goHome = useGameStore((s) => s.goHome)
   const retryConnect = useGameStore((s) => s.retryConnect)
   const error = useGameStore((s) => s.error)
@@ -121,67 +121,61 @@ export function Lobby() {
           {state.isPrivate ? ' · Private' : ''}
         </h2>
         <ul className="flex flex-col gap-2">
-          {state.players.map((p) => (
-            <li
-              key={p.id}
-              className={`flex min-h-12 items-center justify-between rounded-xl px-4 py-3 ${
-                p.id === state.hostId
-                  ? 'bg-ember/20 ring-1 ring-ember/30'
-                  : 'bg-white/60'
-              }`}
-            >
-              <span className="truncate font-medium text-ink">
-                {p.name}
-                {p.id === yourId ? ' (you)' : ''}
-              </span>
-              {p.id === state.hostId && (
-                <span className="ml-2 shrink-0 rounded-md bg-ember px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                  Host
+          {state.players.map((p) => {
+            const canKick = isHost && p.id !== yourId
+            return (
+              <li
+                key={p.id}
+                className={`flex min-h-12 items-center justify-between gap-2 rounded-xl px-4 py-3 ${
+                  p.id === state.hostId
+                    ? 'bg-ember/20 ring-1 ring-ember/30'
+                    : 'bg-white/60'
+                }`}
+              >
+                <span className="min-w-0 truncate font-medium text-ink">
+                  {p.name}
+                  {p.id === yourId ? ' (you)' : ''}
                 </span>
-              )}
-            </li>
-          ))}
+                <span className="flex shrink-0 items-center gap-2">
+                  {p.id === state.hostId && (
+                    <span className="rounded-md bg-ember px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                      Host
+                    </span>
+                  )}
+                  {canKick && (
+                    <button
+                      type="button"
+                      onClick={() => kickPlayer(p.id)}
+                      className="rounded-lg border border-danger/30 bg-danger/10 px-2.5 py-1 text-xs font-semibold text-danger hover:bg-danger/20"
+                      aria-label={`Kick ${p.name}`}
+                    >
+                      Kick
+                    </button>
+                  )}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       </section>
 
       <LobbyChat />
 
       {isHost && (
-        <div className="flex flex-col gap-3">
-          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink">
-            <span className="min-w-0">
-              <span className="block font-medium">Private lobby</span>
-              <span className="block text-xs text-ink/50">
-                Hidden from open lobbies — join by code only
-              </span>
+        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink">
+          <span className="min-w-0">
+            <span className="block font-medium">Private lobby</span>
+            <span className="block text-xs text-ink/50">
+              Hidden from open lobbies — join by code only
             </span>
-            <input
-              type="checkbox"
-              className="h-5 w-5 shrink-0 accent-ember"
-              checked={Boolean(state.isPrivate)}
-              onChange={(e) => setPrivate(e.target.checked)}
-            />
-          </label>
-
-          <label className="flex flex-col gap-2 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink/70 sm:flex-row sm:items-center sm:gap-3">
-            <span className="shrink-0 font-medium text-ink">New board</span>
-            <select
-              className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-3 py-2 text-base text-ink"
-              value={
-                state.boardRefreshEvery === 1
-                  ? 1
-                  : state.boardRefreshEvery === 0
-                    ? 0
-                    : 2
-              }
-              onChange={(e) => setBoardRefresh(Number(e.target.value))}
-            >
-              <option value={2}>every 2 eliminations</option>
-              <option value={1}>every elimination</option>
-              <option value={0}>never</option>
-            </select>
-          </label>
-        </div>
+          </span>
+          <input
+            type="checkbox"
+            className="h-5 w-5 shrink-0 accent-ember"
+            checked={Boolean(state.isPrivate)}
+            onChange={(e) => setPrivate(e.target.checked)}
+          />
+        </label>
       )}
 
       {!isHost && state.isPrivate && (

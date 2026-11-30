@@ -5,6 +5,7 @@ import {
   boardHasLetter,
   createRoomCode,
   dealBoard,
+  findWordPath,
   generateValidBoard,
   hasVowelInEvery3x3,
   solveBoard,
@@ -96,6 +97,14 @@ describe('validatePath', () => {
         [4, 0],
       ]),
     ).toBe(false)
+  })
+})
+
+describe('findWordPath (post-game preview)', () => {
+  it('returns a path that validatePath accepts', () => {
+    const path = findWordPath(BOARD, 'care')
+    expect(path).not.toBeNull()
+    expect(validatePath(BOARD, 'care', path!)).toBe(true)
   })
 })
 

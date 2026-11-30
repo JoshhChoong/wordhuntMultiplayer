@@ -96,8 +96,8 @@ interface GameStore {
   startMatch: () => void
   submitWord: (word: string, path: TileCoord[]) => void
   playAgain: () => void
-  setBoardRefresh: (every: number) => void
   setPrivate: (isPrivate: boolean) => void
+  kickPlayer: (playerId: string) => void
   sendChat: (text: string) => void
   copyInviteLink: () => Promise<void>
   toggleMute: () => void
@@ -384,6 +384,27 @@ export const useGameStore = create<GameStore>((set, get) => ({
           chat: [],
           lastWordResult: null,
         })
+      } else if (msg.type === 'KICKED') {
+        clearConnectTimer()
+        clearRoomFromUrl()
+        try {
+          socket.close()
+        } catch {
+          /* ignore */
+        }
+        set({
+          error: msg.reason || 'You were removed from the lobby by the host',
+          connecting: false,
+          connected: false,
+          screen: 'home',
+          socket: null,
+          state: null,
+          yourId: null,
+          roomCode: null,
+          scorePops: [],
+          chat: [],
+          lastWordResult: null,
+        })
       } else if (msg.type === 'ERROR') {
         const youId = get().yourId
         const joined = Boolean(
@@ -511,11 +532,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   playAgain: () => {
     get().send({ type: 'PLAY_AGAIN' })
   },
-  setBoardRefresh: (every) => {
-    get().send({ type: 'SET_BOARD_REFRESH', every })
-  },
   setPrivate: (isPrivate) => {
     get().send({ type: 'SET_PRIVATE', isPrivate })
+  },
+  kickPlayer: (playerId) => {
+    get().send({ type: 'KICK', playerId })
   },
 
   sendChat: (text) => {

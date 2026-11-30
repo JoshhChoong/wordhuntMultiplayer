@@ -37,8 +37,6 @@ export interface RoomState {
   boardWordsFound: string[]
   /** All valid words on the current board (sent at end for solver recap) */
   allPossibleWords: string[]
-  /** Refresh board every N waves (0 = never) */
-  boardRefreshEvery: number
   /** When true, lobby is hidden from the open-lobbies list (code-only join) */
   isPrivate: boolean
   winnerId: string | null
@@ -62,9 +60,9 @@ export type ClientMessage =
   | { type: 'START_MATCH' }
   | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
   | { type: 'PLAY_AGAIN' }
-  | { type: 'SET_BOARD_REFRESH'; every: number }
   | { type: 'SET_PRIVATE'; isPrivate: boolean }
   | { type: 'CHAT'; text: string }
+  | { type: 'KICK'; playerId: string }
 
 /** Server → Client */
 export type ServerMessage =
@@ -86,6 +84,7 @@ export type ServerMessage =
     }
   | { type: 'CHAT'; message: ChatMessage }
   | { type: 'ROOM_CLOSED'; reason: string }
+  | { type: 'KICKED'; reason: string }
   | { type: 'ERROR'; message: string }
 
 /** Close idle lobbies / post-match rooms after this much inactivity */

@@ -41,7 +41,6 @@ export class MatchEngine {
       countdownEndsAt: 0,
       boardWordsFound: [],
       allPossibleWords: [],
-      boardRefreshEvery: 2,
       isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
@@ -187,11 +186,7 @@ export class MatchEngine {
     }
 
     const nextWave = this.state.wave + 1
-    const refresh = shouldRefreshBoard(
-      nextWave,
-      this.state.boardRefreshEvery,
-      false,
-    )
+    const refresh = shouldRefreshBoard(nextWave, false)
     this.state.wave = nextWave
     if (refresh) {
       const dealt = nextBoard ?? { board: this.state.board!, words: this.state.allPossibleWords }
@@ -199,6 +194,20 @@ export class MatchEngine {
     }
     this.state.waveEndsAt = Date.now() + WAVE_DURATION_MS
     return victim
+  }
+
+  /**
+   * Host removes a member from the lobby.
+   * Returns an error string, or null on success.
+   */
+  kick(hostId: string, targetId: string): string | null {
+    if (hostId !== this.state.hostId) return 'Only host can kick'
+    if (this.state.phase !== 'lobby') return 'Can only kick in lobby'
+    if (hostId === targetId) return 'Cannot kick yourself'
+    const idx = this.state.players.findIndex((p) => p.id === targetId)
+    if (idx === -1) return 'Player not found'
+    this.state.players.splice(idx, 1)
+    return null
   }
 
   /** Mid-match disconnect */
@@ -233,7 +242,6 @@ export class MatchEngine {
     const players = this.state.players.map((p) =>
       createPlayer({ id: p.id, name: p.name }),
     )
-    const refresh = this.state.boardRefreshEvery
     const isPrivate = this.state.isPrivate ?? false
     const code = this.state.code
     const chat = this.state.chat ?? []
@@ -248,7 +256,6 @@ export class MatchEngine {
       countdownEndsAt: 0,
       boardWordsFound: [],
       allPossibleWords: [],
-      boardRefreshEvery: refresh,
       isPrivate,
       winnerId: null,
       missedWordsRecap: [],

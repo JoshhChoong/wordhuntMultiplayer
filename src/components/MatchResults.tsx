@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
+import { findWordPath } from '../shared/trie'
 import { WordChip, sortWordsLongestFirst } from './WordChip'
+import { MiniBoard } from './MiniBoard'
 
 export function MatchResults() {
   const state = useGameStore((s) => s.state)
@@ -8,6 +10,13 @@ export function MatchResults() {
   const playAgain = useGameStore((s) => s.playAgain)
   const goHome = useGameStore((s) => s.goHome)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [previewWord, setPreviewWord] = useState<string | null>(null)
+
+  const board = state?.phase === 'finished' ? state.board : null
+  const previewPath = useMemo(() => {
+    if (!board || !previewWord) return null
+    return findWordPath(board, previewWord)
+  }, [board, previewWord])
 
   if (!state || state.phase !== 'finished') return null
 
@@ -52,6 +61,30 @@ export function MatchResults() {
           </p>
         )}
       </div>
+
+      {board && (
+        <section>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
+            Board preview
+          </h2>
+          <p className="mb-3 text-xs text-ink/45">
+            Hover or tap a word below to see how it connected
+          </p>
+          <div className="flex flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
+            <MiniBoard
+              board={board}
+              path={previewWord ? previewPath : null}
+              word={previewWord ?? undefined}
+            />
+            {!previewWord && (
+              <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
+                Select a found or missed word to highlight its path on the final
+                board.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
@@ -105,7 +138,15 @@ export function MatchResults() {
                     {words.length === 0 ? (
                       <p className="text-xs text-ink/45">No words found</p>
                     ) : (
-                      words.map((w) => <WordChip key={w} word={w} />)
+                      words.map((w) => (
+                        <WordChip
+                          key={w}
+                          word={w}
+                          interactive={Boolean(board)}
+                          active={previewWord === w}
+                          onHighlight={setPreviewWord}
+                        />
+                      ))
                     )}
                   </div>
                 )}
@@ -121,11 +162,18 @@ export function MatchResults() {
             Missed words (solver)
           </h2>
           <p className="mb-3 text-xs text-ink/45">
-            Valid words left on the board(s) that nobody found
+            Valid words left on the board(s) that nobody found — hover to preview
+            a path
           </p>
           <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
             {missed.map((w) => (
-              <WordChip key={w} word={w} />
+              <WordChip
+                key={w}
+                word={w}
+                interactive={Boolean(board)}
+                active={previewWord === w}
+                onHighlight={setPreviewWord}
+              />
             ))}
           </div>
         </section>

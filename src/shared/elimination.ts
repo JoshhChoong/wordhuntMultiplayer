@@ -30,18 +30,14 @@ export function compareForElimination(a: PlayerState, b: PlayerState): number {
 
 /**
  * Whether a new board should be dealt at the start of `wave`.
- * every=1 → each wave after the first; every=2 → waves 2, 4, 6…
- * (so a 3-player match still sees a board switch before it ends)
+ * Always refresh after each elimination (every wave after the first).
  */
 export function shouldRefreshBoard(
   wave: number,
-  boardRefreshEvery: number,
   forceFresh: boolean,
 ): boolean {
   if (forceFresh) return true
-  if (boardRefreshEvery <= 0) return false
-  if (wave <= 1) return false
-  return wave % boardRefreshEvery === 0
+  return wave > 1
 }
 
 export function createPlayer(

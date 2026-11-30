@@ -225,6 +225,45 @@ describe('elimination → victory workflow', () => {
     expect(engine.state.winnerId).toBe('p1')
   })
 
+  it('host can kick a lobby member', () => {
+    const engine = new MatchEngine('KICK')
+    engine.join('p1', 'Alice')
+    engine.join('p2', 'Bob')
+    engine.join('p3', 'Cara')
+    expect(engine.kick('p1', 'p2')).toBeNull()
+    expect(engine.state.players.map((p) => p.id)).toEqual(['p1', 'p3'])
+    expect(engine.state.hostId).toBe('p1')
+  })
+
+  it('rejects kick from non-host', () => {
+    const engine = new MatchEngine('KICK')
+    engine.join('p1', 'Alice')
+    engine.join('p2', 'Bob')
+    expect(engine.kick('p2', 'p1')).toBe('Only host can kick')
+    expect(engine.state.players).toHaveLength(2)
+  })
+
+  it('rejects kicking yourself', () => {
+    const engine = new MatchEngine('KICK')
+    engine.join('p1', 'Alice')
+    engine.join('p2', 'Bob')
+    expect(engine.kick('p1', 'p1')).toBe('Cannot kick yourself')
+    expect(engine.state.players).toHaveLength(2)
+  })
+
+  it('rejects kick outside lobby', () => {
+    const engine = twoPlayerMatch()
+    expect(engine.kick('p1', 'p2')).toBe('Can only kick in lobby')
+    expect(engine.state.players).toHaveLength(2)
+  })
+
+  it('rejects kick for unknown player', () => {
+    const engine = new MatchEngine('KICK')
+    engine.join('p1', 'Alice')
+    engine.join('p2', 'Bob')
+    expect(engine.kick('p1', 'nope')).toBe('Player not found')
+  })
+
   it('promotes new host when lobby host leaves', () => {
     const engine = new MatchEngine('HOST')
     engine.join('p1', 'Alice')
@@ -262,13 +301,12 @@ describe('elimination → victory workflow', () => {
     expect(engine.state.board).toBeNull()
   })
 
-  it('refreshes board every 2 waves when configured', () => {
+  it('deals a new board after every elimination', () => {
     const engine = new MatchEngine('BRD', (w) => DICT.has(w))
     engine.join('p1', 'A')
     engine.join('p2', 'B')
     engine.join('p3', 'C')
     engine.join('p4', 'D')
-    engine.state.boardRefreshEvery = 2
     engine.start('p1', BOARD, ['cat'])
 
     const board2: string[][] = [
@@ -278,22 +316,19 @@ describe('elimination → victory workflow', () => {
       ['I', 'J', 'K', 'L'],
     ]
 
-    // Need 4 players so two eliminations still leave a match in progress at wave 3
     engine.state.players[0].score = 400
     engine.state.players[1].score = 300
     engine.state.players[2].score = 200
     engine.state.players[3].score = 100
 
-    // Wave 1 → eliminate → wave 2 (refresh when every=2)
     engine.eliminate({ board: board2, words: ['dog'] })
     expect(engine.state.wave).toBe(2)
     expect(engine.state.phase).toBe('playing')
     expect(engine.state.board).toEqual(board2)
     expect(engine.activePlayers()).toHaveLength(3)
 
-    // Wave 2 → eliminate → wave 3 (no refresh)
     const board3: string[][] = [
-      ['C', 'A', 'T', 'S'],
+      ['C', 'A', 'R', 'E'],
       ['A', 'B', 'C', 'D'],
       ['E', 'F', 'G', 'H'],
       ['I', 'J', 'K', 'L'],
@@ -302,34 +337,10 @@ describe('elimination → victory workflow', () => {
     active.forEach((p, i) => {
       p.score = (i + 1) * 100
     })
-    engine.eliminate({ board: board3, words: ['cats'] })
+    engine.eliminate({ board: board3, words: ['care'] })
     expect(engine.state.wave).toBe(3)
     expect(engine.state.phase).toBe('playing')
-    expect(engine.state.board).toEqual(board2)
-    expect(engine.activePlayers()).toHaveLength(2)
-  })
-
-  it('switches board every wave when boardRefreshEvery is 1', () => {
-    const engine = new MatchEngine('BRD1', (w) => DICT.has(w))
-    engine.join('p1', 'A')
-    engine.join('p2', 'B')
-    engine.join('p3', 'C')
-    engine.state.boardRefreshEvery = 1
-    engine.start('p1', BOARD, ['cat'])
-
-    const board2: string[][] = [
-      ['D', 'O', 'G', 'S'],
-      ['A', 'B', 'C', 'D'],
-      ['E', 'F', 'G', 'H'],
-      ['I', 'J', 'K', 'L'],
-    ]
-    engine.state.players[0].score = 300
-    engine.state.players[1].score = 200
-    engine.state.players[2].score = 100
-
-    engine.eliminate({ board: board2, words: ['dog'] })
-    expect(engine.state.wave).toBe(2)
-    expect(engine.state.board).toEqual(board2)
+    expect(engine.state.board).toEqual(board3)
     expect(engine.activePlayers()).toHaveLength(2)
   })
 })

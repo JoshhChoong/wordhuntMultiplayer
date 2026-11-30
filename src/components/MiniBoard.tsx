@@ -1,0 +1,89 @@
+import type { TileCoord } from '../shared/types'
+
+function keyOf([r, c]: TileCoord) {
+  return `${r},${c}`
+}
+
+/** Compact read-only board that highlights a word's connection path. */
+export function MiniBoard({
+  board,
+  path,
+  word,
+}: {
+  board: string[][]
+  path: TileCoord[] | null
+  word?: string
+}) {
+  const pathSet = new Set((path ?? []).map(keyOf))
+  const order = new Map<string, number>()
+  ;(path ?? []).forEach((coord, i) => order.set(keyOf(coord), i + 1))
+
+  // Approximate centers on a unit square for the path polyline
+  const points = (path ?? [])
+    .map(([r, c]) => {
+      const x = ((c + 0.5) / 4) * 100
+      const y = ((r + 0.5) / 4) * 100
+      return `${x},${y}`
+    })
+    .join(' ')
+
+  return (
+    <div className="w-full max-w-[11rem]">
+      {word && (
+        <p className="mb-1.5 text-center font-display text-sm font-semibold uppercase tracking-wide text-ember">
+          {word}
+        </p>
+      )}
+      <div className="relative aspect-square w-full">
+        <div className="grid h-full grid-cols-4 grid-rows-4 gap-1">
+          {board.map((row, r) =>
+            row.map((letter, c) => {
+              const active = pathSet.has(keyOf([r, c]))
+              const step = order.get(keyOf([r, c]))
+              return (
+                <div
+                  key={`${r}-${c}`}
+                  className={`relative flex items-center justify-center rounded-md font-display text-sm font-semibold sm:rounded-lg sm:text-base ${
+                    active
+                      ? 'bg-ember text-white shadow-sm'
+                      : 'bg-tile text-ink/70'
+                  }`}
+                >
+                  {letter}
+                  {step != null && (
+                    <span className="absolute right-0.5 top-0.5 text-[8px] font-bold leading-none opacity-80">
+                      {step}
+                    </span>
+                  )}
+                </div>
+              )
+            }),
+          )}
+        </div>
+        {points && (
+          <svg
+            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            <polyline
+              points={points}
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.85)"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        )}
+      </div>
+      {!path && word && (
+        <p className="mt-1.5 text-center text-[10px] text-ink/45">
+          Not on this board
+        </p>
+      )}
+    </div>
+  )
+}
