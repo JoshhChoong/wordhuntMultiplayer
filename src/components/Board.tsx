@@ -47,6 +47,7 @@ export function Board() {
   const [centers, setCenters] = useState<TileGeom[]>([])
   const centersRef = useRef<TileGeom[]>([])
   const [feedback, setFeedback] = useState<{
+    id: number
     ok: boolean
     word: string
     points?: number
@@ -56,6 +57,7 @@ export function Board() {
   const prevBoardKey = useRef<string | null>(null)
   const dragging = useRef(false)
   const activePointer = useRef<number | null>(null)
+  const feedbackClearGen = useRef(0)
 
   const setPathBoth = useCallback((next: TileCoord[] | ((prev: TileCoord[]) => TileCoord[])) => {
     setPath((prev) => {
@@ -100,13 +102,19 @@ export function Board() {
 
   useEffect(() => {
     if (!lastWordResult) return
+    // Newest result wins: bump generation, remount toast (new key), restart fade
+    const id = ++feedbackClearGen.current
     setFeedback({
+      id,
       ok: lastWordResult.ok,
       word: lastWordResult.word,
       points: lastWordResult.points,
       reason: lastWordResult.reason,
     })
-    const t = setTimeout(() => setFeedback(null), 1400)
+    const t = window.setTimeout(() => {
+      // Only the latest notification may clear the strip
+      setFeedback((current) => (current?.id === id ? null : current))
+    }, 1400)
     return () => clearTimeout(t)
   }, [lastWordResult])
 
@@ -283,6 +291,7 @@ export function Board() {
         </p>
         {feedback && (
           <div
+            key={feedback.id}
             className="word-result-toast pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
             role="status"
           >

@@ -74,6 +74,8 @@ interface GameStore {
     word: string
     points?: number
     reason?: string
+    /** Unique per result so rapid submits always retrigger feedback */
+    nonce: number
   } | null
   scorePops: ScorePop[]
   chat: ChatMessage[]
@@ -316,7 +318,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
           connected: true,
         })
       } else if (msg.type === 'WORD_RESULT') {
-        set({ lastWordResult: msg })
+        set({
+          lastWordResult: {
+            ok: msg.ok,
+            word: msg.word,
+            points: msg.points,
+            reason: msg.reason,
+            nonce: Date.now() + Math.random(),
+          },
+        })
         if (msg.ok && msg.points != null) playWordSuccess(msg.points)
         else playWordFail()
       } else if (msg.type === 'SCORE_POP') {
@@ -329,6 +339,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           at: Date.now(),
         }
         set({ scorePops: [...get().scorePops, pop] })
+        // Prune by each pop's own timestamp — do not clear newer pops early
         window.setTimeout(() => get().pruneScorePops(), POP_TTL_MS + 50)
       } else if (msg.type === 'CHAT') {
         const existing = get().chat
