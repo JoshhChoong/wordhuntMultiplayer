@@ -11,6 +11,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: true, // 0.0.0.0 — reachable from phones on the same Wi‑Fi
     port: 5173,
   },
 })

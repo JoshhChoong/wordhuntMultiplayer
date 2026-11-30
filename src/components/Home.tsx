@@ -152,6 +152,14 @@ export function Home() {
             ? `You've been invited to room ${inviteCode}. Enter a name to join.`
             : 'Swipe words. Survive the wave. Last player standing wins.'}
         </p>
+        {(typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' ||
+            window.location.hostname === '127.0.0.1')) && (
+          <p className="mx-auto mt-2 max-w-sm text-xs text-ink/45">
+            Phones: open this app via your computer&apos;s Wi‑Fi address (not
+            localhost), then share that invite link.
+          </p>
+        )}
       </header>
 
       <form className="flex flex-col gap-8" onSubmit={onJoinInvite}>

@@ -6,13 +6,14 @@ Synchronous multiplayer Battle Royale recreation of GamePigeon Word Hunt — Vit
 
 ```bash
 npm install
-npm run dev:party   # terminal 1 — PartyKit WebSocket server (:1999)
-npm run dev:client  # terminal 2 — Vite frontend (:5173)
+npm run dev          # PartyKit (:1999) + Vite (:5173)
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Create a lobby, copy the invite link (`?room=CODE`), and join from another tab/browser.
+**Desktop:** open [http://localhost:5173](http://localhost:5173).
 
-Optional: copy `.env.example` to `.env` and set `VITE_PARTYKIT_HOST`.
+**Phones on the same Wi‑Fi:** open the LAN URL Vite prints (e.g. `http://192.168.1.71:5173`) — **not** `localhost`. Invite links use that same origin so WebSockets hit `<lan-ip>:1999` (PartyKit already listens on `0.0.0.0`).
+
+**Deploy:** `npm run build && npm run deploy` — production clients use `window.location.host` for WebSockets (do not bake `127.0.0.1` into the build).
 
 ```bash
 npm test            # unit + live PartyKit tests

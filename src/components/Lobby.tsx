@@ -4,16 +4,57 @@ export function Lobby() {
   const state = useGameStore((s) => s.state)
   const yourId = useGameStore((s) => s.yourId)
   const connected = useGameStore((s) => s.connected)
+  const connecting = useGameStore((s) => s.connecting)
   const startMatch = useGameStore((s) => s.startMatch)
   const copyInviteLink = useGameStore((s) => s.copyInviteLink)
   const setBoardRefresh = useGameStore((s) => s.setBoardRefresh)
   const goHome = useGameStore((s) => s.goHome)
+  const retryConnect = useGameStore((s) => s.retryConnect)
   const error = useGameStore((s) => s.error)
+  const partyHost = useGameStore((s) => s.partyHost)
+  const roomCode = useGameStore((s) => s.roomCode)
 
   if (!state) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-ink/60">
-        {connected ? 'Joining…' : 'Connecting…'}
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-ink/70">
+          {connecting
+            ? connected
+              ? 'Joining…'
+              : 'Connecting…'
+            : error
+              ? 'Connection problem'
+              : 'Connecting…'}
+        </p>
+        {partyHost && (
+          <p className="break-all text-xs text-ink/40">Server: {partyHost}</p>
+        )}
+        {roomCode && (
+          <p className="font-display text-2xl tracking-[0.2em] text-ink">
+            {roomCode}
+          </p>
+        )}
+        {error && (
+          <p className="text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="flex w-full flex-col gap-2">
+          <button
+            type="button"
+            onClick={retryConnect}
+            className="min-h-12 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-cream"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={goHome}
+            className="min-h-11 text-sm font-semibold text-ink/50"
+          >
+            Back to Home
+          </button>
+        </div>
       </div>
     )
   }

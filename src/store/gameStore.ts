@@ -7,6 +7,7 @@ import type {
   ServerMessage,
   TileCoord,
 } from '../shared/types'
+import { resolvePartyHost } from '../lib/partyHost'
 import {
   playElimination,
   playVictory,
@@ -15,12 +16,10 @@ import {
   setMuted,
 } from '../lib/audio'
 
-const PARTY_HOST =
-  import.meta.env.VITE_PARTYKIT_HOST ?? '127.0.0.1:1999'
-
 const NAME_KEY = 'wordhunt_display_name'
 const MUTE_KEY = 'wordhunt_muted'
 const POP_TTL_MS = 1600
+const CONNECT_TIMEOUT_MS = 10_000
 
 function loadName(): string {
   try {
@@ -68,6 +67,7 @@ interface GameStore {
   yourId: string | null
   state: RoomState | null
   connected: boolean
+  connecting: boolean
   lastWordResult: {
     ok: boolean
     word: string
@@ -77,6 +77,7 @@ interface GameStore {
   scorePops: ScorePop[]
   muted: boolean
   error: string | null
+  partyHost: string | null
 
   socket: PartySocket | null
 
@@ -94,6 +95,7 @@ interface GameStore {
   clearError: () => void
   pruneScorePops: () => void
   goHome: () => void
+  retryConnect: () => void
 }
 
 function randomRoomCode(avoid?: string | null): string {
@@ -108,6 +110,16 @@ function randomRoomCode(avoid?: string | null): string {
   return code
 }
 
+let connectGeneration = 0
+let connectTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearConnectTimer() {
+  if (connectTimer) {
+    clearTimeout(connectTimer)
+    connectTimer = null
+  }
+}
+
 export const useGameStore = create<GameStore>((set, get) => ({
   displayName: loadName(),
   setDisplayName: (name) => {
@@ -120,10 +132,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   yourId: null,
   state: null,
   connected: false,
+  connecting: false,
   lastWordResult: null,
   scorePops: [],
   muted: loadMuted(),
   error: null,
+  partyHost: null,
   socket: null,
 
   createLobby: () => {
@@ -131,11 +145,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       set({ error: 'Enter a display name first' })
       return
     }
-    // Always start a brand-new room — never reuse a stale in-progress match
     get().socket?.close()
     set({
       socket: null,
       connected: false,
+      connecting: false,
       state: null,
       yourId: null,
       error: null,
@@ -165,35 +179,66 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   connectToRoom: (code: string) => {
     const prev = get().socket
-    if (prev) prev.close()
+    if (prev) {
+      try {
+        prev.close()
+      } catch {
+        /* ignore */
+      }
+    }
+    clearConnectTimer()
 
     const roomCode = code.toUpperCase()
+    const host = resolvePartyHost()
+    const gen = ++connectGeneration
+
     const socket = new PartySocket({
-      host: PARTY_HOST,
+      host,
       room: roomCode,
     })
 
+    connectTimer = setTimeout(() => {
+      if (gen !== connectGeneration) return
+      if (get().state) return
+      try {
+        socket.close()
+      } catch {
+        /* ignore */
+      }
+      set({
+        connecting: false,
+        connected: false,
+        error: `Can't reach game server at ${host}. Check Wi‑Fi / try again.`,
+        screen: 'home',
+        socket: null,
+      })
+    }, CONNECT_TIMEOUT_MS)
+
     socket.addEventListener('open', () => {
+      if (gen !== connectGeneration) return
       const name = get().displayName.trim()
       if (!name) {
+        clearConnectTimer()
         socket.close()
         clearRoomFromUrl()
         set({
           screen: 'home',
           socket: null,
           connected: false,
+          connecting: false,
           roomCode: null,
           error: 'Enter a display name first',
         })
         return
       }
-      set({ connected: true, error: null })
+      set({ connected: true, connecting: true, error: null, partyHost: host })
       socket.send(
         JSON.stringify({ type: 'JOIN', name } satisfies ClientMessage),
       )
     })
 
     socket.addEventListener('message', (event) => {
+      if (gen !== connectGeneration) return
       let msg: ServerMessage
       try {
         msg = JSON.parse(String(event.data)) as ServerMessage
@@ -202,6 +247,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
 
       if (msg.type === 'STATE_UPDATE') {
+        clearConnectTimer()
         const prevState = get().state
         const next = msg.state
 
@@ -229,6 +275,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
           roomCode: next.code,
           screen: next.phase === 'lobby' ? 'lobby' : 'match',
           error: null,
+          connecting: false,
+          connected: true,
         })
       } else if (msg.type === 'WORD_RESULT') {
         set({ lastWordResult: msg })
@@ -246,10 +294,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
         set({ scorePops: [...get().scorePops, pop] })
         window.setTimeout(() => get().pruneScorePops(), POP_TTL_MS + 50)
       } else if (msg.type === 'ERROR') {
-        // Failed join before we ever got into a room — bounce home so Create Lobby stays usable
         const neverJoined = get().state === null
-        set({ error: msg.message })
+        set({ error: msg.message, connecting: false })
         if (neverJoined) {
+          clearConnectTimer()
           socket.close()
           clearRoomFromUrl()
           set({
@@ -264,13 +312,27 @@ export const useGameStore = create<GameStore>((set, get) => ({
     })
 
     socket.addEventListener('close', () => {
+      if (gen !== connectGeneration) return
       if (get().socket === socket) {
-        set({ connected: false })
+        set({ connected: false, connecting: false })
       }
     })
 
     socket.addEventListener('error', () => {
-      set({ error: 'Connection failed — is PartyKit running on :1999?' })
+      if (gen !== connectGeneration) return
+      clearConnectTimer()
+      set({
+        error: `Connection failed (${host}). On phones use this device's Wi‑Fi URL, not localhost.`,
+        connecting: false,
+        connected: false,
+        screen: 'home',
+        socket: null,
+      })
+      try {
+        socket.close()
+      } catch {
+        /* ignore */
+      }
     })
 
     setRoomInUrl(roomCode)
@@ -278,19 +340,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({
       socket,
       roomCode,
+      partyHost: host,
       screen: 'lobby',
       state: null,
       lastWordResult: null,
       scorePops: [],
       error: null,
+      connected: false,
+      connecting: true,
     })
   },
 
   disconnect: () => {
+    connectGeneration++
+    clearConnectTimer()
     get().socket?.close()
     set({
       socket: null,
       connected: false,
+      connecting: false,
       state: null,
       roomCode: null,
       yourId: null,
@@ -312,6 +380,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   copyInviteLink: async () => {
     const code = get().roomCode
     if (!code) return
+    // Prefer current page origin so phone invites keep the LAN/deployed host
     const url = `${window.location.origin}${window.location.pathname}?room=${code}`
     try {
       await navigator.clipboard.writeText(url)
@@ -342,6 +411,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
     get().disconnect()
     clearRoomFromUrl()
     set({ error: null })
+  },
+
+  retryConnect: () => {
+    const code = get().roomCode
+    if (!code) {
+      set({ screen: 'home', error: 'No room to reconnect' })
+      return
+    }
+    get().connectToRoom(code)
   },
 }))
 
