@@ -257,9 +257,10 @@ export class WordHuntRoom extends Server<Env> {
     }
     this.state.chat = [...this.state.chat, message].slice(-80)
     this.touchActivity()
-    for (const c of [...this.getConnections()]) {
-      this.send(c, { type: 'CHAT', message })
-    }
+    // Use PartyServer broadcast so every open socket gets the chat
+    this.broadcast(
+      JSON.stringify({ type: 'CHAT', message } satisfies ServerMessage),
+    )
   }
 
   private handleJoin(

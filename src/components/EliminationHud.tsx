@@ -52,12 +52,6 @@ export function EliminationHud() {
     return () => clearInterval(id)
   }, [scorePops.length, pruneScorePops])
 
-  // Auto-expand standings briefly when someone scores (so bubbles are visible on mobile)
-  useEffect(() => {
-    if (scorePops.length === 0) return
-    setStandingsOpen(true)
-  }, [scorePops.length])
-
   if (!state) return null
 
   const active = [...state.players.filter((p) => p.status === 'active')].sort(
@@ -85,8 +79,10 @@ export function EliminationHud() {
     popsByPlayer.set(pop.playerId, list)
   }
 
+  const recentPops = scorePops.slice(-4)
+
   return (
-    <div className="mx-auto w-full max-w-lg space-y-2 sm:space-y-3">
+    <div className="relative mx-auto w-full max-w-lg space-y-2 sm:space-y-3">
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
@@ -104,9 +100,16 @@ export function EliminationHud() {
           <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
             Score
           </p>
-          <p className="font-display text-2xl tabular-nums text-ink sm:text-3xl">
-            {you?.score ?? 0}
-          </p>
+          <div className="flex items-center justify-end gap-1.5">
+            <span className="pointer-events-none flex items-center gap-1">
+              {(popsByPlayer.get(yourId ?? '') ?? []).slice(-2).map((pop) => (
+                <ScorePopBubble key={pop.id} pop={pop} prominent />
+              ))}
+            </span>
+            <p className="font-display text-2xl tabular-nums text-ink sm:text-3xl">
+              {you?.score ?? 0}
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -127,7 +130,8 @@ export function EliminationHud() {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      {/* Fixed-height strip — opponent pops overlay here without shifting the board */}
+      <div className="relative flex h-8 items-center justify-between gap-2">
         {dangerId && !isCountdown ? (
           <p
             className={`truncate text-xs sm:text-sm ${
@@ -142,9 +146,17 @@ export function EliminationHud() {
             {state.players.filter((p) => p.status === 'active').length} alive
           </p>
         )}
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-1 sm:hidden">
+          {recentPops
+            .filter((p) => p.playerId !== yourId)
+            .slice(-3)
+            .map((pop) => (
+              <ScorePopBubble key={pop.id} pop={pop} />
+            ))}
+        </div>
         <button
           type="button"
-          className="min-h-9 rounded-lg px-2 text-xs font-semibold text-ink/60 underline-offset-2 hover:underline sm:hidden"
+          className="relative z-10 min-h-9 rounded-lg px-2 text-xs font-semibold text-ink/60 underline-offset-2 hover:underline sm:hidden"
           onClick={() => setStandingsOpen((o) => !o)}
           aria-expanded={standingsOpen}
         >
@@ -152,10 +164,13 @@ export function EliminationHud() {
         </button>
       </div>
 
+      {/* Mobile standings overlay the board instead of pushing it */}
       <ul
-        className={`flex-col gap-1 ${
-          standingsOpen ? 'flex' : 'hidden'
-        } sm:flex`}
+        className={`z-20 flex-col gap-1 ${
+          standingsOpen
+            ? 'absolute left-0 right-0 top-full mt-1 flex rounded-xl bg-cream/95 p-2 shadow-lg ring-1 ring-ink/10'
+            : 'hidden'
+        } sm:static sm:mt-0 sm:flex sm:bg-transparent sm:p-0 sm:shadow-none sm:ring-0`}
       >
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
@@ -182,7 +197,7 @@ export function EliminationHud() {
                   {p.id === yourId ? ' · you' : ''}
                   {isDanger && p.status === 'active' ? ' ⚠' : ''}
                 </span>
-                <span className="flex shrink-0 items-center gap-1">
+                <span className="hidden shrink-0 items-center gap-1 sm:flex">
                   {pops.slice(-2).map((pop) => (
                     <ScorePopBubble
                       key={pop.id}

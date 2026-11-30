@@ -6,7 +6,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { useGameStore } from '../store/gameStore'
-import { scorePopColorCss } from '../shared/scorePopColor'
+import {
+  invalidWordColorCss,
+  scorePopColorCss,
+} from '../shared/scorePopColor'
 import type { TileCoord } from '../shared/types'
 
 const GRID = 4
@@ -242,41 +245,48 @@ export function Board() {
     .filter(Boolean)
     .join(' ')
 
-  const feedbackStyle =
-    feedback?.ok && feedback.points != null
+  const feedbackStyle = feedback
+    ? feedback.ok && feedback.points != null
       ? scorePopColorCss(feedback.word.length)
-      : null
+      : invalidWordColorCss()
+    : null
 
   return (
     <div className="relative mx-auto w-full max-w-[min(100%,24rem,calc(100dvh-11.5rem))]">
-      {isSpectator && (
-        <div className="mb-2 rounded-xl bg-ink/80 px-3 py-2 text-center text-sm font-semibold text-cream">
-          Spectator mode — watching live
-        </div>
-      )}
-
-      {boardFlash && (
-        <div
-          className="mb-2 rounded-xl bg-ember px-3 py-2 text-center text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-ember/30"
-          role="status"
-        >
-          New board — wave {state?.wave}
-        </div>
-      )}
-
+      {/* Fixed-height word strip — feedback overlays in-place so the grid never shifts */}
       <div
-        className="mb-2 flex min-h-14 items-center justify-center sm:min-h-16"
+        className="relative mb-2 h-[4.5rem] shrink-0 sm:h-[4.75rem]"
         aria-live="polite"
       >
-        {feedback ? (
+        {isSpectator && (
+          <div className="absolute inset-x-0 top-0 z-20 mx-auto flex h-8 max-w-full items-center justify-center rounded-lg bg-ink/80 px-3 text-center text-xs font-semibold text-cream">
+            Spectator mode — watching live
+          </div>
+        )}
+        {boardFlash && (
           <div
-            className="word-result-toast pointer-events-none w-full"
+            className="absolute inset-x-0 top-0 z-20 mx-auto flex h-8 max-w-full items-center justify-center rounded-lg bg-ember px-3 text-center text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-ember/30"
+            role="status"
+          >
+            New board — wave {state?.wave}
+          </div>
+        )}
+        <p
+          className={`absolute inset-0 flex items-center justify-center text-center font-display text-xl uppercase tracking-wide text-ink sm:text-2xl ${
+            feedback || boardFlash || isSpectator ? 'invisible' : ''
+          }`}
+        >
+          {currentWord || '\u00a0'}
+        </p>
+        {feedback && (
+          <div
+            className="word-result-toast pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
             role="status"
             aria-live="assertive"
           >
             {feedback.ok ? (
               <div
-                className="mx-auto flex w-full max-w-full items-center justify-center gap-3 rounded-xl px-4 py-2 sm:gap-4 sm:py-2.5"
+                className="flex max-h-full w-full max-w-full items-center justify-center gap-3 rounded-xl px-4 py-2 sm:gap-4"
                 style={feedbackStyle ?? undefined}
               >
                 <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
@@ -287,7 +297,10 @@ export function Board() {
                 </span>
               </div>
             ) : (
-              <div className="mx-auto flex w-full max-w-full flex-col items-center justify-center rounded-xl bg-danger px-4 py-2 text-white sm:py-2.5">
+              <div
+                className="flex max-h-full w-full max-w-full flex-col items-center justify-center rounded-xl px-4 py-1.5"
+                style={feedbackStyle ?? undefined}
+              >
                 <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
                   {feedback.word}
                 </span>
@@ -297,10 +310,6 @@ export function Board() {
               </div>
             )}
           </div>
-        ) : (
-          <p className="text-center font-display text-xl uppercase tracking-wide text-ink sm:text-2xl">
-            {currentWord || '\u00a0'}
-          </p>
         )}
       </div>
 

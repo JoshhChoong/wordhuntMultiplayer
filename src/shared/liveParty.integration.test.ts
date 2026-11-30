@@ -40,8 +40,10 @@ function connect(
   let yourId = ''
   let state: RoomState | null = null
   const wordResults: Extract<ServerMessage, { type: 'WORD_RESULT' }>[] = []
+  const chats: Extract<ServerMessage, { type: 'CHAT' }>['message'][] = []
   const errors: string[] = []
   const waiters: Array<(s: RoomState) => void> = []
+  const chatWaiters: Array<(m: (typeof chats)[number]) => void> = []
 
   const ready = new Promise<void>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('connect timeout')), 8000)
@@ -60,6 +62,9 @@ function connect(
         for (const w of [...waiters]) w(msg.state)
       } else if (msg.type === 'WORD_RESULT') {
         wordResults.push(msg)
+      } else if (msg.type === 'CHAT') {
+        chats.push(msg.message)
+        for (const w of [...chatWaiters]) w(msg.message)
       } else if (msg.type === 'ERROR') {
         errors.push(msg.message)
       }
@@ -91,6 +96,28 @@ function connect(
     })
   }
 
+  function waitForChat(
+    pred: (m: (typeof chats)[number]) => boolean,
+    ms = 8000,
+  ): Promise<(typeof chats)[number]> {
+    return new Promise((resolve, reject) => {
+      const existing = chats.find(pred)
+      if (existing) {
+        resolve(existing)
+        return
+      }
+      const t = setTimeout(() => reject(new Error('waitForChat timeout')), ms)
+      const onChat = (m: (typeof chats)[number]) => {
+        if (!pred(m)) return
+        clearTimeout(t)
+        const idx = chatWaiters.indexOf(onChat)
+        if (idx >= 0) chatWaiters.splice(idx, 1)
+        resolve(m)
+      }
+      chatWaiters.push(onChat)
+    })
+  }
+
   return {
     socket,
     ready,
@@ -101,8 +128,10 @@ function connect(
       return state
     },
     wordResults,
+    chats,
     errors,
     waitFor,
+    waitForChat,
     send(msg: object) {
       socket.send(JSON.stringify(msg))
     },
@@ -137,6 +166,29 @@ describe.runIf(online)('live PartyKit workflow', () => {
 
     host.close()
   }, 90000)
+
+  it('broadcasts lobby chat to every connected player', async () => {
+    const room = `C${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+    const host = connect(room, 'Host', 'create')
+    await host.ready
+    const guest = connect(room, 'Guest', 'join')
+    await guest.ready
+    await host.waitFor((s) => s.players.length >= 2, 8000)
+
+    host.send({ type: 'CHAT', text: 'hello from host' })
+    const guestSaw = await guest.waitForChat((m) => m.text === 'hello from host')
+    const hostSaw = await host.waitForChat((m) => m.text === 'hello from host')
+    expect(guestSaw.name).toBe('Host')
+    expect(hostSaw.playerId).toBe(host.yourId)
+
+    guest.send({ type: 'CHAT', text: 'hi back' })
+    const hostSawReply = await host.waitForChat((m) => m.text === 'hi back')
+    expect(hostSawReply.name).toBe('Guest')
+    expect(guest.chats.some((m) => m.text === 'hi back')).toBe(true)
+
+    host.close()
+    guest.close()
+  }, 20000)
 
   it('rejects join to an empty / missing lobby', async () => {
     const room = `Z${Math.random().toString(36).slice(2, 6).toUpperCase()}`
