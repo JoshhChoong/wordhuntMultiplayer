@@ -100,22 +100,19 @@
   animation: score-pop-rise 1.5s ease-out forwards;
 }
 
+/* Opacity-only — no scale, so the board never looks like it shifts under the toast */
 @keyframes word-result-pop {
   0% {
     opacity: 0;
-    transform: scale(0.92);
   }
-  12% {
+  10% {
     opacity: 1;
-    transform: scale(1.03);
   }
   75% {
     opacity: 1;
-    transform: scale(1);
   }
   100% {
     opacity: 0;
-    transform: scale(0.98);
   }
 }
 

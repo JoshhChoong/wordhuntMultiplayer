@@ -100,8 +100,9 @@ export function EliminationHud() {
           <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
             Score
           </p>
-          <div className="flex items-center justify-end gap-1.5">
-            <span className="pointer-events-none flex items-center gap-1">
+          <div className="relative inline-flex items-center justify-end">
+            {/* Absolute so +N chips never change HUD height when they appear/clear */}
+            <span className="pointer-events-none absolute right-full top-1/2 mr-1.5 flex -translate-y-1/2 items-center gap-1">
               {(popsByPlayer.get(yourId ?? '') ?? []).slice(-2).map((pop) => (
                 <ScorePopBubble key={pop.id} pop={pop} prominent />
               ))}
@@ -179,7 +180,7 @@ export function EliminationHud() {
           return (
             <li
               key={p.id}
-              className={`flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm sm:py-2 ${
+              className={`relative flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm sm:min-h-10 sm:py-2 ${
                 pulse
                   ? 'animate-pulse bg-danger/15 text-danger'
                   : p.status === 'eliminated'
@@ -188,16 +189,16 @@ export function EliminationHud() {
               }`}
             >
               <span
-                className={`flex min-w-0 items-center gap-1.5 ${
+                className={`min-w-0 truncate font-medium ${
                   p.status === 'eliminated' ? 'line-through' : ''
                 }`}
               >
-                <span className="truncate font-medium">
-                  {p.name}
-                  {p.id === yourId ? ' · you' : ''}
-                  {isDanger && p.status === 'active' ? ' ⚠' : ''}
-                </span>
-                <span className="hidden shrink-0 items-center gap-1 sm:flex">
+                {p.name}
+                {p.id === yourId ? ' · you' : ''}
+                {isDanger && p.status === 'active' ? ' ⚠' : ''}
+              </span>
+              <span className="relative ml-2 flex shrink-0 items-center justify-end">
+                <span className="pointer-events-none absolute right-full top-1/2 mr-1 hidden -translate-y-1/2 items-center gap-1 sm:flex">
                   {pops.slice(-2).map((pop) => (
                     <ScorePopBubble
                       key={pop.id}
@@ -206,9 +207,7 @@ export function EliminationHud() {
                     />
                   ))}
                 </span>
-              </span>
-              <span className="ml-2 shrink-0 tabular-nums font-semibold">
-                {p.score}
+                <span className="tabular-nums font-semibold">{p.score}</span>
               </span>
             </li>
           )

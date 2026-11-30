@@ -94,7 +94,7 @@ export interface ScorePop {
   at: number
 }
 
-export const WAVE_DURATION_MS = 30_000
+export const WAVE_DURATION_MS = 60_000
 export const COUNTDOWN_MS = 3_000
 export const MIN_BOARD_WORDS = 40
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ' // excludes I, O, L

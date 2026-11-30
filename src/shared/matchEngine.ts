@@ -4,7 +4,7 @@ import {
   shouldRefreshBoard,
 } from './elimination'
 import { scoreWord, validatePath } from './trie'
-import type { PlayerState, RoomState, TileCoord } from './types'
+import { WAVE_DURATION_MS, type PlayerState, type RoomState, type TileCoord } from './types'
 
 export type SubmitResult =
   | { ok: true; word: string; points: number }
@@ -86,7 +86,7 @@ export class MatchEngine {
     this.applyBoard(board, allPossibleWords)
     this.state.phase = 'playing'
     this.state.wave = 1
-    this.state.waveEndsAt = Date.now() + 30_000
+    this.state.waveEndsAt = Date.now() + WAVE_DURATION_MS
     return null
   }
 
@@ -187,7 +187,7 @@ export class MatchEngine {
       const dealt = nextBoard ?? { board: this.state.board!, words: this.state.allPossibleWords }
       this.applyBoard(dealt.board, dealt.words)
     }
-    this.state.waveEndsAt = Date.now() + 30_000
+    this.state.waveEndsAt = Date.now() + WAVE_DURATION_MS
     return victim
   }
 

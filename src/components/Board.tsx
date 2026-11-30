@@ -251,21 +251,24 @@ export function Board() {
       : invalidWordColorCss()
     : null
 
+  // svh (not dvh): stable when mobile browser chrome shows/hides after a swipe
+  const boardMax = 'min(100%, 24rem, calc(100svh - 14rem))'
+
   return (
-    <div className="relative mx-auto w-full max-w-[min(100%,24rem,calc(100dvh-11.5rem))]">
-      {/* Fixed-height word strip — feedback overlays in-place so the grid never shifts */}
-      <div
-        className="relative mb-2 h-[4.5rem] shrink-0 sm:h-[4.75rem]"
-        aria-live="polite"
-      >
+    <div
+      className="relative mx-auto w-full"
+      style={{ maxWidth: boardMax }}
+    >
+      {/* Fixed-height word strip — never grows/shrinks with feedback */}
+      <div className="relative mb-2 h-16 shrink-0 overflow-hidden">
         {isSpectator && (
-          <div className="absolute inset-x-0 top-0 z-20 mx-auto flex h-8 max-w-full items-center justify-center rounded-lg bg-ink/80 px-3 text-center text-xs font-semibold text-cream">
+          <div className="absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-center rounded-lg bg-ink/80 px-3 text-center text-xs font-semibold text-cream">
             Spectator mode — watching live
           </div>
         )}
         {boardFlash && (
           <div
-            className="absolute inset-x-0 top-0 z-20 mx-auto flex h-8 max-w-full items-center justify-center rounded-lg bg-ember px-3 text-center text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-ember/30"
+            className="absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-center rounded-lg bg-ember px-3 text-center text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-ember/30"
             role="status"
           >
             New board — wave {state?.wave}
@@ -282,11 +285,10 @@ export function Board() {
           <div
             className="word-result-toast pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
             role="status"
-            aria-live="assertive"
           >
             {feedback.ok ? (
               <div
-                className="flex max-h-full w-full max-w-full items-center justify-center gap-3 rounded-xl px-4 py-2 sm:gap-4"
+                className="flex max-h-full w-full items-center justify-center gap-3 rounded-xl px-4 py-2 sm:gap-4"
                 style={feedbackStyle ?? undefined}
               >
                 <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
@@ -298,7 +300,7 @@ export function Board() {
               </div>
             ) : (
               <div
-                className="flex max-h-full w-full max-w-full flex-col items-center justify-center rounded-xl px-4 py-1.5"
+                className="flex max-h-full w-full flex-col items-center justify-center rounded-xl px-4 py-1.5"
                 style={feedbackStyle ?? undefined}
               >
                 <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
@@ -315,7 +317,7 @@ export function Board() {
 
       <div
         ref={containerRef}
-        className="board-surface relative w-full select-none"
+        className="board-surface relative aspect-square w-full select-none"
         style={{
           touchAction: 'none',
           WebkitUserSelect: 'none',
@@ -327,7 +329,7 @@ export function Board() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+        <div className="grid h-full grid-cols-4 grid-rows-4 gap-1.5 sm:gap-3">
           {board.flatMap((row, r) =>
             row.map((letter, c) => {
               const i = r * GRID + c
@@ -338,7 +340,7 @@ export function Board() {
                   ref={(el) => {
                     tileEls.current[i] = el
                   }}
-                  className={`flex aspect-square items-center justify-center rounded-xl font-display text-[clamp(1.25rem,6vw,1.875rem)] font-semibold shadow-sm transition sm:rounded-2xl ${
+                  className={`flex items-center justify-center rounded-xl font-display text-[clamp(1.25rem,6vw,1.875rem)] font-semibold shadow-sm sm:rounded-2xl ${
                     active
                       ? 'scale-[1.04] bg-ember text-white'
                       : 'bg-tile text-ink'
