@@ -218,7 +218,7 @@ describe.runIf(online)('live PartyKit workflow', () => {
     const board = playing.board!
     const word = board[0]
       .slice(0, 3)
-      .map((c) => (c === 'Qu' ? 'qu' : c.toLowerCase()))
+      .map((c) => c.toLowerCase())
       .join('')
     const path: TileCoord[] = [
       [0, 0],

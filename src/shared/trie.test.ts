@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   Trie,
+  applyBoardFriendliness,
+  boardHasLetter,
   createRoomCode,
+  dealBoard,
+  generateValidBoard,
+  hasVowelInEvery3x3,
   solveBoard,
   validatePath,
+  BOARD_S_PROBABILITY,
 } from './trie'
 import { ROOM_CODE_ALPHABET } from './types'
 
@@ -20,11 +26,11 @@ const BOARD: string[][] = [
   ['S', 'X', 'Y', 'Z'],
 ]
 
-const QU_BOARD: string[][] = [
-  ['Qu', 'E', 'E', 'N'],
-  ['A', 'B', 'C', 'D'],
-  ['E', 'F', 'G', 'H'],
-  ['I', 'J', 'K', 'L'],
+const Q_BOARD: string[][] = [
+  ['Q', 'A', 'T', 'S'],
+  ['U', 'I', 'E', 'X'],
+  ['T', 'O', 'N', 'Y'],
+  ['S', 'A', 'Y', 'E'],
 ]
 
 describe('validatePath', () => {
@@ -72,13 +78,12 @@ describe('validatePath', () => {
     ).toBe(false)
   })
 
-  it('handles Qu as two letters on one tile', () => {
+  it('treats Q as a single letter tile', () => {
     expect(
-      validatePath(QU_BOARD, 'queen', [
+      validatePath(Q_BOARD, 'qui', [
         [0, 0],
-        [0, 1],
-        [0, 2],
-        [0, 3],
+        [1, 0],
+        [1, 1],
       ]),
     ).toBe(true)
   })
@@ -110,13 +115,74 @@ describe('Trie + solveBoard', () => {
     expect(found).not.toContain('zzz')
   })
 
-  it('solves Qu words', () => {
+  it('solves Q words as single-letter tiles', () => {
     const trie = new Trie()
-    trie.insert('queen')
-    trie.insert('que')
-    const found = solveBoard(QU_BOARD, trie)
-    expect(found).toContain('queen')
-    expect(found).toContain('que')
+    trie.insert('qui')
+    trie.insert('quat')
+    const found = solveBoard(Q_BOARD, trie)
+    expect(found).toContain('qui')
+  })
+})
+
+describe('board friendliness', () => {
+  it('rejects consonant-only 3x3 islands', () => {
+    const island: string[][] = [
+      ['B', 'C', 'D', 'A'],
+      ['F', 'G', 'H', 'E'],
+      ['J', 'K', 'L', 'I'],
+      ['A', 'E', 'I', 'O'],
+    ]
+    expect(hasVowelInEvery3x3(island)).toBe(false)
+  })
+
+  it('accepts boards with a vowel in every 3x3', () => {
+    expect(hasVowelInEvery3x3(BOARD)).toBe(true)
+  })
+
+  it('repairs consonant islands', () => {
+    const island: string[][] = [
+      ['B', 'C', 'D', 'F'],
+      ['G', 'H', 'J', 'K'],
+      ['L', 'M', 'N', 'P'],
+      ['R', 'S', 'T', 'V'],
+    ]
+    const fixed = applyBoardFriendliness(island, () => 0.5)
+    expect(hasVowelInEvery3x3(fixed)).toBe(true)
+  })
+
+  it('dealBoard never emits Qu tiles and keeps vowel coverage', () => {
+    for (let i = 0; i < 40; i++) {
+      const board = dealBoard()
+      expect(hasVowelInEvery3x3(board)).toBe(true)
+      for (const row of board) {
+        for (const cell of row) {
+          expect(cell).not.toBe('Qu')
+        }
+      }
+    }
+  })
+
+  it('keeps S rate high but under 95%', () => {
+    expect(BOARD_S_PROBABILITY).toBeLessThanOrEqual(0.95)
+    expect(BOARD_S_PROBABILITY).toBeGreaterThanOrEqual(0.7)
+    let withS = 0
+    const n = 300
+    for (let i = 0; i < n; i++) {
+      if (boardHasLetter(dealBoard(), 'S')) withS++
+    }
+    const rate = withS / n
+    expect(rate).toBeGreaterThan(0.7)
+    expect(rate).toBeLessThanOrEqual(0.95)
+  })
+
+  it('generateValidBoard stays friendly', () => {
+    const { board } = generateValidBoard(10, 20)
+    expect(hasVowelInEvery3x3(board)).toBe(true)
+    for (const row of board) {
+      for (const cell of row) {
+        expect(cell).not.toBe('Qu')
+      }
+    }
   })
 })
 

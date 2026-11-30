@@ -5,7 +5,7 @@ import type { TileCoord } from './types'
 
 export { scoreWord }
 
-/** Classic Boggle dice faces (Qu represented as Q) */
+/** Classic Boggle dice faces — Q is a single letter tile (not Qu) */
 const BOGGLE_DICE = [
   'AAEEGN',
   'ABBJOO',
@@ -24,6 +24,150 @@ const BOGGLE_DICE = [
   'HIMNQU',
   'HLNNRZ',
 ]
+
+const VOWELS = new Set(['A', 'E', 'I', 'O', 'U'])
+
+/** Target rate of boards with ≥1 S (high, but capped under 95%) */
+export const BOARD_S_PROBABILITY = 0.9
+
+export function isVowelCell(cell: string): boolean {
+  const ch = cell === 'Qu' ? 'Q' : cell.charAt(0).toUpperCase()
+  return VOWELS.has(ch)
+}
+
+/** Every overlapping 3×3 on a 4×4 board must contain ≥1 vowel (no consonant islands). */
+export function hasVowelInEvery3x3(board: string[][]): boolean {
+  for (const r0 of [0, 1]) {
+    for (const c0 of [0, 1]) {
+      let vowel = false
+      for (let r = r0; r < r0 + 3; r++) {
+        for (let c = c0; c < c0 + 3; c++) {
+          if (isVowelCell(board[r][c])) {
+            vowel = true
+            break
+          }
+        }
+        if (vowel) break
+      }
+      if (!vowel) return false
+    }
+  }
+  return true
+}
+
+export function boardHasLetter(board: string[][], letter: string): boolean {
+  const target = letter.toUpperCase()
+  for (const row of board) {
+    for (const cell of row) {
+      const ch = cell === 'Qu' ? 'Q' : cell.toUpperCase()
+      if (ch === target) return true
+    }
+  }
+  return false
+}
+
+/** Replace one tile with `letter`, preferring non-vowels so 3×3 vowel coverage stays intact. */
+export function injectLetter(board: string[][], letter: string): string[][] {
+  const next = board.map((row) => [...row])
+  const upper = letter.toUpperCase()
+  const consonantSlots: Array<[number, number]> = []
+  const allSlots: Array<[number, number]> = []
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      allSlots.push([r, c])
+      if (!isVowelCell(next[r][c])) consonantSlots.push([r, c])
+    }
+  }
+  const pool = consonantSlots.length > 0 ? consonantSlots : allSlots
+  const [r, c] = pool[Math.floor(Math.random() * pool.length)]
+  next[r][c] = upper
+  return next
+}
+
+/** Remove one S (or keep trying) while preserving vowel-in-every-3×3 when possible. */
+export function stripOneS(board: string[][]): string[][] {
+  const replacements = 'BCDFGHIJKLMNPRTUVWXYZ'
+  const slots: Array<[number, number]> = []
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (board[r][c].toUpperCase() === 'S') slots.push([r, c])
+    }
+  }
+  if (slots.length === 0) return board
+  shuffle(slots)
+  for (const [r, c] of slots) {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const next = board.map((row) => [...row])
+      next[r][c] =
+        replacements[Math.floor(Math.random() * replacements.length)]
+      if (hasVowelInEvery3x3(next)) return next
+    }
+  }
+  // Last resort: replace S with E (keeps playability / vowel rule)
+  const [r, c] = slots[0]
+  const next = board.map((row) => [...row])
+  next[r][c] = 'E'
+  return next
+}
+
+/** Ensure every overlapping 3×3 contains at least one AEIOU. */
+export function ensureVowelsInEvery3x3(
+  board: string[][],
+  rng: () => number = Math.random,
+): string[][] {
+  const next = board.map((row) => [...row])
+  const vowelFaces = ['A', 'E', 'I', 'O', 'U']
+  for (let guard = 0; guard < 16 && !hasVowelInEvery3x3(next); guard++) {
+    for (const r0 of [0, 1]) {
+      for (const c0 of [0, 1]) {
+        let vowel = false
+        const cells: Array<[number, number]> = []
+        for (let r = r0; r < r0 + 3; r++) {
+          for (let c = c0; c < c0 + 3; c++) {
+            cells.push([r, c])
+            if (isVowelCell(next[r][c])) vowel = true
+          }
+        }
+        if (!vowel) {
+          const [r, c] = cells[Math.floor(rng() * cells.length)]
+          next[r][c] = vowelFaces[Math.floor(rng() * vowelFaces.length)]
+        }
+      }
+    }
+  }
+  return next
+}
+
+/**
+ * Apply friendliness rules:
+ * - every 3×3 has a vowel
+ * - ~BOARD_S_PROBABILITY chance of ≥1 S (capped under 95%)
+ */
+export function applyBoardFriendliness(
+  board: string[][],
+  rng: () => number = Math.random,
+): string[][] {
+  let next = ensureVowelsInEvery3x3(board, rng)
+
+  const wantS = rng() < BOARD_S_PROBABILITY
+  const hasS = boardHasLetter(next, 'S')
+  if (wantS && !hasS) {
+    next = injectLetter(next, 'S')
+    next = ensureVowelsInEvery3x3(next, rng)
+    // ensureVowels might overwrite the only S in a rare edge case — re-add if needed
+    if (!boardHasLetter(next, 'S')) {
+      next = injectLetter(next, 'S')
+      next = ensureVowelsInEvery3x3(next, rng)
+    }
+  } else if (!wantS && hasS) {
+    for (let guard = 0; boardHasLetter(next, 'S') && guard < 8; guard++) {
+      next = stripOneS(next)
+    }
+    next = ensureVowelsInEvery3x3(next, rng)
+  }
+
+  return next
+}
 
 const DIRS: TileCoord[] = [
   [-1, -1],
@@ -100,7 +244,7 @@ function shuffle<T>(arr: T[]): T[] {
   return a
 }
 
-/** Deal a random 4x4 board from classic Boggle dice */
+/** Deal a random 4x4 board from classic Boggle dice (Q is just Q). */
 export function dealBoard(): string[][] {
   const dice = shuffle(BOGGLE_DICE)
   const board: string[][] = []
@@ -109,16 +253,17 @@ export function dealBoard(): string[][] {
     for (let c = 0; c < 4; c++) {
       const face = dice[r * 4 + c]
       const letter = face[Math.floor(Math.random() * face.length)]
-      row.push(letter === 'Q' ? 'Qu' : letter)
+      row.push(letter)
     }
     board.push(row)
   }
-  return board
+  return applyBoardFriendliness(board)
 }
 
 function letterChars(cell: string): string {
-  // Qu die contributes both letters
-  return cell === 'Qu' ? 'qu' : cell.toLowerCase()
+  // Legacy Qu tiles (if any) still spell "qu"; new boards use plain Q → "q"
+  if (cell === 'Qu') return 'qu'
+  return cell.toLowerCase()
 }
 
 /** DFS solver — find all dictionary words on the board */
@@ -196,7 +341,7 @@ export function validatePath(
   const normalized = word.toLowerCase()
   if (path.length < 3) return false
 
-  // Build expected letter sequence from path (Qu counts as one tile → "qu")
+  // Build expected letter sequence from path (each tile → its letter(s))
   let spelled = ''
   const seen = new Set<string>()
   for (let i = 0; i < path.length; i++) {

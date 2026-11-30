@@ -197,7 +197,6 @@ export function Board() {
       const word = prev
         .map((c) => board[c[0]][c[1]])
         .join('')
-        .replace(/Qu/gi, 'qu')
         .toLowerCase()
       submitWord(word, prev)
     }
