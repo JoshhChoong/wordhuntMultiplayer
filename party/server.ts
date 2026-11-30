@@ -1,4 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
+import { DurableObject } from 'cloudflare:workers'
 import { Server, routePartykitRequest, type Connection } from 'partyserver'
 import {
   pickEliminationVictim,
@@ -19,13 +20,101 @@ import type {
 } from '../src/shared/types'
 import { shouldCloseIdleLobby } from '../src/shared/idleLobby'
 import {
+  pruneOpenLobbies,
+  removeOpenLobby,
+  upsertOpenLobby,
+  type OpenLobbyInfo,
+} from '../src/shared/lobbyDirectory'
+import {
   COUNTDOWN_MS,
   LOBBY_IDLE_MS,
+  MAX_PLAYERS,
   WAVE_DURATION_MS,
 } from '../src/shared/types'
 
 export type Env = {
   Main: DurableObjectNamespace<WordHuntRoom>
+  LobbyDirectory: DurableObjectNamespace<LobbyDirectory>
+}
+
+const LOBBY_CORS: HeadersInit = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+}
+
+/** Global registry of joinable lobbies (phase === lobby, has players). */
+export class LobbyDirectory extends DurableObject<Env> {
+  private async read(): Promise<OpenLobbyInfo[]> {
+    return (await this.ctx.storage.get<OpenLobbyInfo[]>('lobbies')) ?? []
+  }
+
+  private async write(list: OpenLobbyInfo[]) {
+    await this.ctx.storage.put('lobbies', list)
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: LOBBY_CORS })
+    }
+
+    if (request.method === 'GET') {
+      const list = pruneOpenLobbies(await this.read())
+      await this.write(list)
+      return Response.json(
+        { lobbies: list },
+        { headers: { ...LOBBY_CORS, 'Content-Type': 'application/json' } },
+      )
+    }
+
+    if (request.method === 'POST') {
+      let body: {
+        action?: string
+        code?: string
+        hostName?: string
+        playerCount?: number
+      }
+      try {
+        body = (await request.json()) as typeof body
+      } catch {
+        return Response.json(
+          { error: 'Invalid JSON' },
+          { status: 400, headers: LOBBY_CORS },
+        )
+      }
+      const code = String(body.code ?? '')
+        .toUpperCase()
+        .replace(/[^A-Z]/g, '')
+        .slice(0, 4)
+      if (code.length !== 4) {
+        return Response.json(
+          { error: 'Bad code' },
+          { status: 400, headers: LOBBY_CORS },
+        )
+      }
+      let list = pruneOpenLobbies(await this.read())
+      if (body.action === 'remove') {
+        list = removeOpenLobby(list, code)
+      } else {
+        list = upsertOpenLobby(list, {
+          code,
+          hostName: String(body.hostName ?? 'Host').slice(0, 16),
+          playerCount: Math.max(0, Math.floor(Number(body.playerCount) || 0)),
+          updatedAt: Date.now(),
+        })
+      }
+      await this.write(list)
+      return Response.json(
+        { ok: true },
+        { headers: { ...LOBBY_CORS, 'Content-Type': 'application/json' } },
+      )
+    }
+
+    return new Response('Method not allowed', {
+      status: 405,
+      headers: LOBBY_CORS,
+    })
+  }
 }
 
 export class WordHuntRoom extends Server<Env> {
@@ -49,6 +138,7 @@ export class WordHuntRoom extends Server<Env> {
     if (this.state.players.length > 0 || this.state.phase !== 'lobby') {
       this.state.code = code
       if (!Array.isArray(this.state.chat)) this.state.chat = []
+      if (typeof this.state.isPrivate !== 'boolean') this.state.isPrivate = false
       return
     }
     this.state = this.emptyLobby(code)
@@ -67,6 +157,7 @@ export class WordHuntRoom extends Server<Env> {
       boardWordsFound: [],
       allPossibleWords: [],
       boardRefreshEvery: 2,
+      isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
       chat: [],
@@ -148,6 +239,42 @@ export class WordHuntRoom extends Server<Env> {
     this.clearIdleTimer()
     this.currentBoardFound.clear()
     this.state = this.emptyLobby(this.state.code)
+    void this.syncLobbyDirectory()
+  }
+
+  /** Publish joinable lobbies to the global directory (best-effort). */
+  private async syncLobbyDirectory() {
+    try {
+      const stub = this.env.LobbyDirectory.get(
+        this.env.LobbyDirectory.idFromName('global'),
+      )
+      const joinable =
+        this.state.phase === 'lobby' &&
+        this.state.players.length > 0 &&
+        !this.state.isPrivate
+      const host =
+        this.state.players.find((p) => p.id === this.state.hostId)?.name ??
+        this.state.players[0]?.name ??
+        'Host'
+      await stub.fetch(
+        new Request('https://lobby-directory/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            joinable
+              ? {
+                  action: 'upsert',
+                  code: this.state.code,
+                  hostName: host,
+                  playerCount: this.state.players.length,
+                }
+              : { action: 'remove', code: this.state.code },
+          ),
+        }),
+      )
+    } catch {
+      /* directory is non-critical */
+    }
   }
 
   onConnect(conn: Connection) {
@@ -174,6 +301,7 @@ export class WordHuntRoom extends Server<Env> {
       }
       this.broadcastState()
       this.touchActivity()
+      void this.syncLobbyDirectory()
       return
     }
 
@@ -221,6 +349,9 @@ export class WordHuntRoom extends Server<Env> {
           break
         case 'SET_BOARD_REFRESH':
           this.handleSetRefresh(conn, msg.every)
+          break
+        case 'SET_PRIVATE':
+          this.handleSetPrivate(conn, msg.isPrivate)
           break
         case 'CHAT':
           this.handleChat(conn, msg.text)
@@ -279,6 +410,7 @@ export class WordHuntRoom extends Server<Env> {
       existing.name = trimmed
       this.touchActivity()
       this.broadcastState()
+      void this.syncLobbyDirectory()
       return
     }
 
@@ -290,6 +422,19 @@ export class WordHuntRoom extends Server<Env> {
       })
       try {
         conn.close(1000, 'no-room')
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+
+    if (this.state.players.length >= MAX_PLAYERS) {
+      this.send(conn, {
+        type: 'ERROR',
+        message: `Lobby is full (${MAX_PLAYERS} players max)`,
+      })
+      try {
+        conn.close(1000, 'full')
       } catch {
         /* ignore */
       }
@@ -311,6 +456,7 @@ export class WordHuntRoom extends Server<Env> {
     if (!this.state.hostId) this.state.hostId = conn.id
     this.touchActivity()
     this.broadcastState()
+    void this.syncLobbyDirectory()
   }
 
   private handleStart(conn: Connection) {
@@ -341,6 +487,7 @@ export class WordHuntRoom extends Server<Env> {
       p.eliminatedAtWave = undefined
     }
     this.broadcastState()
+    void this.syncLobbyDirectory()
 
     const prepared = Promise.resolve().then(() => {
       getDictionaryTrie()
@@ -583,15 +730,18 @@ export class WordHuntRoom extends Server<Env> {
       eliminatedAtWave: undefined,
     }))
     const refresh = this.state.boardRefreshEvery
+    const isPrivate = this.state.isPrivate ?? false
     const chat = this.state.chat ?? []
     this.state = this.emptyLobby(this.state.code)
     this.state.hostId = conn.id
     this.state.players = players
     this.state.boardRefreshEvery = refresh
+    this.state.isPrivate = isPrivate
     this.state.chat = chat
     this.currentBoardFound.clear()
     this.touchActivity()
     this.broadcastState()
+    void this.syncLobbyDirectory()
   }
 
   private handleSetRefresh(conn: Connection, every: number) {
@@ -600,6 +750,15 @@ export class WordHuntRoom extends Server<Env> {
     this.state.boardRefreshEvery = Math.max(0, Math.min(10, Math.floor(every)))
     this.touchActivity()
     this.broadcastState()
+  }
+
+  private handleSetPrivate(conn: Connection, isPrivate: boolean) {
+    if (conn.id !== this.state.hostId) return
+    if (this.state.phase !== 'lobby') return
+    this.state.isPrivate = Boolean(isPrivate)
+    this.touchActivity()
+    this.broadcastState()
+    void this.syncLobbyDirectory()
   }
 
   /** Hide opponents' words mid-match; full lists only at finished / lobby. */
@@ -657,6 +816,13 @@ export class WordHuntRoom extends Server<Env> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url)
+    if (url.pathname === '/lobbies' || url.pathname === '/api/lobbies') {
+      const stub = env.LobbyDirectory.get(
+        env.LobbyDirectory.idFromName('global'),
+      )
+      return stub.fetch(request)
+    }
     return (
       (await routePartykitRequest(request, env)) ||
       new Response('Word Hunt PartyServer', { status: 200 })

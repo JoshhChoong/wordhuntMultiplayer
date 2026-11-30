@@ -74,6 +74,17 @@ function twoPlayerMatch() {
 }
 
 describe('MatchEngine lobby rules', () => {
+  it('caps lobby at 5 players', () => {
+    const engine = new MatchEngine('FULL')
+    expect(engine.join('p1', 'A')).toBeNull()
+    expect(engine.join('p2', 'B')).toBeNull()
+    expect(engine.join('p3', 'C')).toBeNull()
+    expect(engine.join('p4', 'D')).toBeNull()
+    expect(engine.join('p5', 'E')).toBeNull()
+    expect(engine.join('p6', 'F')).toMatch(/full/i)
+    expect(engine.state.players).toHaveLength(5)
+  })
+
   it('rejects empty names and solo starts', () => {
     const engine = new MatchEngine('ROOM')
     expect(engine.join('p1', '   ')).toBe('Name required')

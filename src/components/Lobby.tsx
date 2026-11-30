@@ -1,4 +1,5 @@
 import { useGameStore } from '../store/gameStore'
+import { MAX_PLAYERS } from '../shared/types'
 import { LobbyChat } from './LobbyChat'
 
 export function Lobby() {
@@ -9,6 +10,7 @@ export function Lobby() {
   const startMatch = useGameStore((s) => s.startMatch)
   const copyInviteLink = useGameStore((s) => s.copyInviteLink)
   const setBoardRefresh = useGameStore((s) => s.setBoardRefresh)
+  const setPrivate = useGameStore((s) => s.setPrivate)
   const goHome = useGameStore((s) => s.goHome)
   const retryConnect = useGameStore((s) => s.retryConnect)
   const error = useGameStore((s) => s.error)
@@ -115,7 +117,8 @@ export function Lobby() {
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
-          Players ({state.players.length})
+          Players ({state.players.length}/{MAX_PLAYERS})
+          {state.isPrivate ? ' · Private' : ''}
         </h2>
         <ul className="flex flex-col gap-2">
           {state.players.map((p) => (
@@ -144,19 +147,47 @@ export function Lobby() {
       <LobbyChat />
 
       {isHost && (
-        <label className="flex flex-col gap-2 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <span>New board every N waves</span>
-          <select
-            className="min-h-11 rounded-lg border border-ink/15 bg-white px-3 py-2 text-base text-ink"
-            value={state.boardRefreshEvery}
-            onChange={(e) => setBoardRefresh(Number(e.target.value))}
-          >
-            <option value={0}>Off (same board all match)</option>
-            <option value={1}>Every wave</option>
-            <option value={2}>Every 2 waves</option>
-            <option value={3}>Every 3 waves</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-3">
+          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink">
+            <span className="min-w-0">
+              <span className="block font-medium">Private lobby</span>
+              <span className="block text-xs text-ink/50">
+                Hidden from open lobbies — join by code only
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              className="h-5 w-5 shrink-0 accent-ember"
+              checked={Boolean(state.isPrivate)}
+              onChange={(e) => setPrivate(e.target.checked)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-2 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink/70 sm:flex-row sm:items-center sm:gap-3">
+            <span className="shrink-0 font-medium text-ink">New board</span>
+            <select
+              className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-3 py-2 text-base text-ink"
+              value={
+                state.boardRefreshEvery === 1
+                  ? 1
+                  : state.boardRefreshEvery === 0
+                    ? 0
+                    : 2
+              }
+              onChange={(e) => setBoardRefresh(Number(e.target.value))}
+            >
+              <option value={2}>every 2 eliminations</option>
+              <option value={1}>every elimination</option>
+              <option value={0}>never</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {!isHost && state.isPrivate && (
+        <p className="rounded-xl bg-ink/5 px-4 py-2 text-center text-xs text-ink/55">
+          Private lobby — invite others with the room code
+        </p>
       )}
 
       <button

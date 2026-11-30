@@ -7,6 +7,8 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
+import { fetchOpenLobbies } from '../lib/lobbiesApi'
+import type { OpenLobbyInfo } from '../shared/lobbyDirectory'
 import { useGameStore } from '../store/gameStore'
 
 const CODE_LEN = 4
@@ -46,6 +48,10 @@ export function Home() {
     inviteCode ? inviteCode.split('') : ['', '', '', ''],
   )
   const [nameError, setNameError] = useState(false)
+  const [showLobbies, setShowLobbies] = useState(false)
+  const [lobbies, setLobbies] = useState<OpenLobbyInfo[]>([])
+  const [lobbiesLoading, setLobbiesLoading] = useState(false)
+  const [lobbiesError, setLobbiesError] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement | null>(null)
   const inputsRef = useRef<(HTMLInputElement | null)[]>([])
 
@@ -56,6 +62,27 @@ export function Home() {
     const id = window.setTimeout(() => nameRef.current?.focus(), 50)
     return () => clearTimeout(id)
   }, [inviteCode])
+
+  const loadLobbies = useCallback(async () => {
+    setLobbiesLoading(true)
+    setLobbiesError(null)
+    try {
+      const list = await fetchOpenLobbies()
+      setLobbies(list)
+    } catch {
+      setLobbiesError('Could not load open lobbies')
+      setLobbies([])
+    } finally {
+      setLobbiesLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!showLobbies) return
+    void loadLobbies()
+    const id = window.setInterval(() => void loadLobbies(), 8000)
+    return () => clearInterval(id)
+  }, [showLobbies, loadLobbies])
 
   const requireName = useCallback(() => {
     if (displayName.trim().length > 0) {
@@ -147,11 +174,11 @@ export function Home() {
         <p className="mt-2 font-display text-lg text-ember sm:text-xl">
           Battle Royale
         </p>
-        <p className="mx-auto mt-3 max-w-xs text-sm text-ink/60 sm:mt-4">
-          {inviteCode
-            ? `You've been invited to room ${inviteCode}. Enter a name to join.`
-            : 'Swipe words. Survive the wave. Last player standing wins.'}
-        </p>
+        {inviteCode && (
+          <p className="mx-auto mt-3 max-w-xs text-sm text-ink/60 sm:mt-4">
+            You&apos;ve been invited to room {inviteCode}. Enter a name to join.
+          </p>
+        )}
         {(typeof window !== 'undefined' &&
           (window.location.hostname === 'localhost' ||
             window.location.hostname === '127.0.0.1')) && (
@@ -261,6 +288,76 @@ export function Home() {
           </div>
         )}
       </form>
+
+      {!inviteCode && (
+        <section className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => setShowLobbies((o) => !o)}
+            className="min-h-11 rounded-xl border border-ink/15 bg-white/60 px-4 text-sm font-semibold text-ink hover:bg-white"
+            aria-expanded={showLobbies}
+          >
+            {showLobbies ? 'Hide open lobbies' : 'View open lobbies'}
+          </button>
+
+          {showLobbies && (
+            <div className="rounded-xl border border-ink/10 bg-white/50 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-ink/45">
+                  Open lobbies
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void loadLobbies()}
+                  disabled={lobbiesLoading}
+                  className="text-xs font-semibold text-ink/50 hover:text-ink disabled:opacity-40"
+                >
+                  {lobbiesLoading ? 'Refreshing…' : 'Refresh'}
+                </button>
+              </div>
+              {lobbiesError && (
+                <p className="text-sm text-danger" role="alert">
+                  {lobbiesError}
+                </p>
+              )}
+              {!lobbiesError && !lobbiesLoading && lobbies.length === 0 && (
+                <p className="text-sm text-ink/50">No open lobbies right now.</p>
+              )}
+              {lobbies.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                  {lobbies.map((lobby) => (
+                    <li key={lobby.code}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!requireName()) return
+                          clearError()
+                          setDigits(lobby.code.split(''))
+                          joinLobby(lobby.code)
+                        }}
+                        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg bg-white/80 px-3 py-2 text-left ring-1 ring-ink/10 hover:ring-ember/40"
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-display text-lg tracking-widest text-ink">
+                            {lobby.code}
+                          </span>
+                          <span className="block truncate text-xs text-ink/50">
+                            Host {lobby.hostName}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm font-semibold text-ink/60">
+                          {lobby.playerCount}{' '}
+                          {lobby.playerCount === 1 ? 'player' : 'players'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {error && (
         <div

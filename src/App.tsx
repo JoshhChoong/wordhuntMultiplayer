@@ -13,8 +13,8 @@ function MatchView() {
   }
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-lg flex-col gap-2 px-3 py-2 sm:gap-6 sm:px-4 sm:py-6">
-      <div className="relative z-10 shrink-0">
+    <div className="mx-auto flex min-h-svh max-w-lg flex-col gap-2 overflow-x-clip px-3 py-2 sm:gap-4 sm:px-4 sm:py-6">
+      <div className="relative z-10 shrink-0 overflow-x-clip">
         <EliminationHud />
       </div>
       {phase === 'countdown' ? (
@@ -23,7 +23,7 @@ function MatchView() {
           <p className="mt-2 text-ink/60">Board drops in…</p>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-start overflow-hidden pt-1 pb-1">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-start overflow-x-clip pt-1 pb-1">
           <Board />
         </div>
       )}

@@ -39,12 +39,17 @@ export interface RoomState {
   allPossibleWords: string[]
   /** Refresh board every N waves (0 = never) */
   boardRefreshEvery: number
+  /** When true, lobby is hidden from the open-lobbies list (code-only join) */
+  isPrivate: boolean
   winnerId: string | null
   /** Accumulated missed words across boards for final recap */
   missedWordsRecap: string[]
   /** Recent lobby chat (also kept during match for continuity) */
   chat: ChatMessage[]
 }
+
+/** Max players that can join a single room */
+export const MAX_PLAYERS = 5
 
 /** Client → Server */
 export type ClientMessage =
@@ -58,6 +63,7 @@ export type ClientMessage =
   | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
   | { type: 'PLAY_AGAIN' }
   | { type: 'SET_BOARD_REFRESH'; every: number }
+  | { type: 'SET_PRIVATE'; isPrivate: boolean }
   | { type: 'CHAT'; text: string }
 
 /** Server → Client */

@@ -79,38 +79,35 @@ export function EliminationHud() {
     popsByPlayer.set(pop.playerId, list)
   }
 
-  const recentPops = scorePops.slice(-4)
-
   return (
-    <div className="relative mx-auto w-full max-w-lg space-y-2 sm:space-y-3">
-      <div className="flex items-center gap-2 sm:gap-3">
+    // overflow-x clip: absolute +N chips must never create a page scrollbar (that shifts the grid)
+    <div className="relative mx-auto w-full max-w-lg overflow-x-clip space-y-2 sm:space-y-3">
+      <div className="flex h-[3.25rem] items-center gap-2 sm:h-14 sm:gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
             {isCountdown ? 'Get ready' : `Wave ${state.wave}`}
           </p>
           <p
-            className={`font-display text-2xl tabular-nums sm:text-3xl ${
+            className={`font-display text-2xl leading-none tabular-nums sm:text-3xl ${
               inDangerZone ? 'animate-pulse text-danger' : 'text-ink'
             }`}
           >
             {isCountdown ? remainingSec : `${remainingSec}s`}
           </p>
         </div>
-        <div className="min-w-0 flex-1 text-right">
+        <div className="relative min-w-0 flex-1 overflow-hidden text-right">
           <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
             Score
           </p>
-          <div className="relative inline-flex items-center justify-end">
-            {/* Absolute so +N chips never change HUD height when they appear/clear */}
-            <span className="pointer-events-none absolute right-full top-1/2 mr-1.5 flex -translate-y-1/2 items-center gap-1">
-              {(popsByPlayer.get(yourId ?? '') ?? []).slice(-2).map((pop) => (
-                <ScorePopBubble key={pop.id} pop={pop} prominent />
-              ))}
-            </span>
-            <p className="font-display text-2xl tabular-nums text-ink sm:text-3xl">
-              {you?.score ?? 0}
-            </p>
-          </div>
+          <p className="font-display text-2xl leading-none tabular-nums text-ink sm:text-3xl">
+            {you?.score ?? 0}
+          </p>
+          {/* Float over score — never participates in layout */}
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1">
+            {(popsByPlayer.get(yourId ?? '') ?? []).slice(-2).map((pop) => (
+              <ScorePopBubble key={pop.id} pop={pop} prominent />
+            ))}
+          </span>
         </div>
         <button
           type="button"
@@ -131,8 +128,7 @@ export function EliminationHud() {
         />
       </div>
 
-      {/* Fixed-height strip — opponent pops overlay here without shifting the board */}
-      <div className="relative flex h-8 items-center justify-between gap-2">
+      <div className="relative flex h-8 items-center justify-between gap-2 overflow-hidden">
         {dangerId && !isCountdown ? (
           <p
             className={`truncate text-xs sm:text-sm ${
@@ -147,14 +143,6 @@ export function EliminationHud() {
             {state.players.filter((p) => p.status === 'active').length} alive
           </p>
         )}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-1 sm:hidden">
-          {recentPops
-            .filter((p) => p.playerId !== yourId)
-            .slice(-3)
-            .map((pop) => (
-              <ScorePopBubble key={pop.id} pop={pop} />
-            ))}
-        </div>
         <button
           type="button"
           className="relative z-10 min-h-9 rounded-lg px-2 text-xs font-semibold text-ink/60 underline-offset-2 hover:underline sm:hidden"
@@ -165,9 +153,8 @@ export function EliminationHud() {
         </button>
       </div>
 
-      {/* Mobile standings overlay the board instead of pushing it */}
       <ul
-        className={`z-20 flex-col gap-1 ${
+        className={`z-20 flex-col gap-1 overflow-x-clip ${
           standingsOpen
             ? 'absolute left-0 right-0 top-full mt-1 flex rounded-xl bg-cream/95 p-2 shadow-lg ring-1 ring-ink/10'
             : 'hidden'
@@ -180,7 +167,7 @@ export function EliminationHud() {
           return (
             <li
               key={p.id}
-              className={`relative flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm sm:min-h-10 sm:py-2 ${
+              className={`relative flex h-9 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
                 pulse
                   ? 'animate-pulse bg-danger/15 text-danger'
                   : p.status === 'eliminated'
@@ -197,17 +184,18 @@ export function EliminationHud() {
                 {p.id === yourId ? ' · you' : ''}
                 {isDanger && p.status === 'active' ? ' ⚠' : ''}
               </span>
-              <span className="relative ml-2 flex shrink-0 items-center justify-end">
-                <span className="pointer-events-none absolute right-full top-1/2 mr-1 hidden -translate-y-1/2 items-center gap-1 sm:flex">
-                  {pops.slice(-2).map((pop) => (
-                    <ScorePopBubble
-                      key={pop.id}
-                      pop={pop}
-                      prominent={p.id === yourId}
-                    />
-                  ))}
-                </span>
-                <span className="tabular-nums font-semibold">{p.score}</span>
+              {/* Overlay chips inside the fixed-height row — cannot resize the row or page */}
+              <span className="pointer-events-none absolute inset-y-0 right-12 hidden items-center gap-1 sm:flex">
+                {pops.slice(-2).map((pop) => (
+                  <ScorePopBubble
+                    key={pop.id}
+                    pop={pop}
+                    prominent={p.id === yourId}
+                  />
+                ))}
+              </span>
+              <span className="relative z-[1] ml-2 w-10 shrink-0 text-right tabular-nums font-semibold">
+                {p.score}
               </span>
             </li>
           )

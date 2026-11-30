@@ -4,7 +4,13 @@ import {
   shouldRefreshBoard,
 } from './elimination'
 import { scoreWord, validatePath } from './trie'
-import { WAVE_DURATION_MS, type PlayerState, type RoomState, type TileCoord } from './types'
+import {
+  MAX_PLAYERS,
+  WAVE_DURATION_MS,
+  type PlayerState,
+  type RoomState,
+  type TileCoord,
+} from './types'
 
 export type SubmitResult =
   | { ok: true; word: string; points: number }
@@ -36,6 +42,7 @@ export class MatchEngine {
       boardWordsFound: [],
       allPossibleWords: [],
       boardRefreshEvery: 2,
+      isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
       chat: [],
@@ -49,6 +56,9 @@ export class MatchEngine {
     if (existing) {
       existing.name = trimmed
       return null
+    }
+    if (this.state.players.length >= MAX_PLAYERS) {
+      return `Lobby is full (${MAX_PLAYERS} players max)`
     }
     const inLobby = this.state.phase === 'lobby'
     this.state.players.push(
@@ -224,6 +234,7 @@ export class MatchEngine {
       createPlayer({ id: p.id, name: p.name }),
     )
     const refresh = this.state.boardRefreshEvery
+    const isPrivate = this.state.isPrivate ?? false
     const code = this.state.code
     const chat = this.state.chat ?? []
     this.state = {
@@ -238,6 +249,7 @@ export class MatchEngine {
       boardWordsFound: [],
       allPossibleWords: [],
       boardRefreshEvery: refresh,
+      isPrivate,
       winnerId: null,
       missedWordsRecap: [],
       chat,

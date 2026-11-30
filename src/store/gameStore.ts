@@ -95,6 +95,7 @@ interface GameStore {
   submitWord: (word: string, path: TileCoord[]) => void
   playAgain: () => void
   setBoardRefresh: (every: number) => void
+  setPrivate: (isPrivate: boolean) => void
   sendChat: (text: string) => void
   copyInviteLink: () => Promise<void>
   toggleMute: () => void
@@ -501,6 +502,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
   setBoardRefresh: (every) => {
     get().send({ type: 'SET_BOARD_REFRESH', every })
+  },
+  setPrivate: (isPrivate) => {
+    get().send({ type: 'SET_PRIVATE', isPrivate })
   },
 
   sendChat: (text) => {

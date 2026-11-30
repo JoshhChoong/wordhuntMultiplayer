@@ -77,22 +77,19 @@
   }
 }
 
+/* Opacity-only — no translate/scale that can paint outside and shift scroll/layout */
 @keyframes score-pop-rise {
   0% {
     opacity: 0;
-    transform: translateY(6px) scale(0.85);
   }
-  18% {
+  15% {
     opacity: 1;
-    transform: translateY(0) scale(1.05);
   }
   70% {
     opacity: 1;
-    transform: translateY(-4px) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-12px) scale(0.95);
   }
 }
 
