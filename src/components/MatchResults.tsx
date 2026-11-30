@@ -1,12 +1,33 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
-import { findRoundForWord } from '../shared/roundHistory'
+import { scoreWord } from '../shared/scoring'
 import { findWordPath } from '../shared/trie'
-import type { RoundRecap } from '../shared/types'
+import type { RoundRecap, RoomState } from '../shared/types'
 import { WordChip, sortWordsLongestFirst } from './WordChip'
 import { MiniBoard } from './MiniBoard'
 
-type ResultsView = 'leaderboard' | 'rounds'
+/** Prefer archived rounds; fall back to a single synthetic board from final state. */
+function boardsFromState(state: RoomState): RoundRecap[] {
+  if (state.roundHistory?.length) return state.roundHistory
+  if (!state.board) return []
+  return [
+    {
+      wave: Math.max(1, state.wave),
+      board: state.board,
+      playerWords: state.players.map((p) => ({
+        playerId: p.id,
+        name: p.name,
+        words: [...p.wordsFound],
+      })),
+      missedWords: [...(state.missedWordsRecap ?? [])],
+      eliminatedPlayerId: null,
+    },
+  ]
+}
+
+function boardScore(words: string[]): number {
+  return words.reduce((sum, w) => sum + scoreWord(w), 0)
+}
 
 export function MatchResults() {
   const state = useGameStore((s) => s.state)
@@ -15,34 +36,22 @@ export function MatchResults() {
   const goHome = useGameStore((s) => s.goHome)
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
   const [previewWord, setPreviewWord] = useState<string | null>(null)
-  const [view, setView] = useState<ResultsView>('leaderboard')
-  const [roundIndex, setRoundIndex] = useState(0)
+  const [boardIndex, setBoardIndex] = useState(0)
+  const swipeStartX = useRef<number | null>(null)
 
-  const roundHistory = state?.roundHistory ?? []
-  const showRoundOption =
-    Boolean(state && state.players.length > 3 && roundHistory.length > 0)
-
-  const activeRound: RoundRecap | null =
-    showRoundOption && view === 'rounds'
-      ? (roundHistory[Math.min(roundIndex, roundHistory.length - 1)] ?? null)
-      : null
-
-  const previewBoard = useMemo(() => {
-    if (!state || state.phase !== 'finished') return null
-    if (activeRound) return activeRound.board
-    if (previewWord && roundHistory.length > 0) {
-      const match = findRoundForWord(roundHistory, previewWord, (board, word) =>
-        Boolean(findWordPath(board, word)),
-      )
-      if (match) return match.board
-    }
-    return state.board
-  }, [state, activeRound, previewWord, roundHistory])
+  const boards = useMemo(
+    () => (state?.phase === 'finished' ? boardsFromState(state) : []),
+    [state],
+  )
+  const safeIndex = boards.length
+    ? Math.min(Math.max(0, boardIndex), boards.length - 1)
+    : 0
+  const activeBoard = boards[safeIndex] ?? null
 
   const previewPath = useMemo(() => {
-    if (!previewBoard || !previewWord) return null
-    return findWordPath(previewBoard, previewWord)
-  }, [previewBoard, previewWord])
+    if (!activeBoard || !previewWord) return null
+    return findWordPath(activeBoard.board, previewWord)
+  }, [activeBoard, previewWord])
 
   if (!state || state.phase !== 'finished') return null
 
@@ -50,15 +59,30 @@ export function MatchResults() {
   const host = state.players.find((p) => p.id === state.hostId)
   const hasHost = Boolean(state.hostId && host)
   const isHost = yourId === state.hostId && hasHost
-  const ranked = [...state.players].sort((a, b) => b.score - a.score)
-  const missed = sortWordsLongestFirst(state.missedWordsRecap).slice(0, 60)
-  const board = previewBoard
 
-  const switchView = (next: ResultsView) => {
-    setView(next)
+  const selectBoard = (index: number) => {
+    if (index < 0 || index >= boards.length) return
+    setBoardIndex(index)
     setPreviewWord(null)
-    if (next === 'rounds') setRoundIndex(Math.max(0, roundHistory.length - 1))
   }
+
+  const rankedForBoard = activeBoard
+    ? [...activeBoard.playerWords]
+        .map((entry) => ({
+          ...entry,
+          score: boardScore(entry.words),
+          words: sortWordsLongestFirst(entry.words),
+        }))
+        .sort((a, b) => b.score - a.score || b.words.length - a.words.length)
+    : []
+
+  const missed = activeBoard
+    ? sortWordsLongestFirst(activeBoard.missedWords).slice(0, 60)
+    : []
+
+  const eliminated = activeBoard?.eliminatedPlayerId
+    ? state.players.find((p) => p.id === activeBoard.eliminatedPlayerId)
+    : null
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
@@ -95,179 +119,177 @@ export function MatchResults() {
         )}
       </div>
 
-      {showRoundOption && (
+      {boards.length > 0 && (
         <div
-          className="grid grid-cols-2 gap-1 rounded-xl bg-ink/5 p-1"
-          role="tablist"
-          aria-label="Results view"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'leaderboard'}
-            onClick={() => switchView('leaderboard')}
-            className={`min-h-11 rounded-lg text-sm font-semibold transition ${
-              view === 'leaderboard'
-                ? 'bg-white text-ink shadow-sm'
-                : 'text-ink/50 hover:text-ink'
-            }`}
-          >
-            Leaderboard
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'rounds'}
-            onClick={() => switchView('rounds')}
-            className={`min-h-11 rounded-lg text-sm font-semibold transition ${
-              view === 'rounds'
-                ? 'bg-white text-ink shadow-sm'
-                : 'text-ink/50 hover:text-ink'
-            }`}
-          >
-            Round preview
-          </button>
-        </div>
-      )}
-
-      {view === 'rounds' && activeRound ? (
-        <RoundPreview
-          round={activeRound}
-          roundIndex={roundIndex}
-          roundCount={roundHistory.length}
-          yourId={yourId}
-          hostId={state.hostId}
-          players={state.players}
-          previewWord={previewWord}
-          onPreviewWord={setPreviewWord}
-          onRoundIndex={(i) => {
-            setRoundIndex(i)
-            setPreviewWord(null)
+          className="flex flex-col gap-6"
+          onTouchStart={(e) => {
+            swipeStartX.current = e.changedTouches[0]?.clientX ?? null
           }}
-        />
-      ) : (
-        <section>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
-            Leaderboard
-          </h2>
-          <p className="mb-2 text-xs text-ink/45">Tap a name to hide or show words</p>
-          <ol className="flex flex-col gap-2">
-            {ranked.map((p, i) => {
-              const expanded = !collapsedIds.has(p.id)
-              const words = sortWordsLongestFirst(p.wordsFound)
-              return (
-                <li
-                  key={p.id}
-                  className="rounded-xl bg-white/70 px-3 py-3 sm:px-4"
-                >
+          onTouchEnd={(e) => {
+            const start = swipeStartX.current
+            swipeStartX.current = null
+            if (start == null || boards.length < 2) return
+            const end = e.changedTouches[0]?.clientX
+            if (end == null) return
+            const delta = end - start
+            if (Math.abs(delta) < 48) return
+            selectBoard(delta < 0 ? safeIndex + 1 : safeIndex - 1)
+          }}
+        >
+          {/* Board 1 //// Board 2 //// Board 3 */}
+          <nav aria-label="Board selector">
+            <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {boards.map((board, i) => {
+                const selected = i === safeIndex
+                return (
                   <button
+                    key={`${board.wave}-${i}`}
                     type="button"
-                    className="flex w-full min-h-12 items-center gap-3 text-left"
-                    onClick={() =>
-                      setCollapsedIds((prev) => {
-                        const next = new Set(prev)
-                        if (next.has(p.id)) next.delete(p.id)
-                        else next.add(p.id)
-                        return next
-                      })
-                    }
-                    aria-expanded={expanded}
+                    onClick={() => selectBoard(i)}
+                    aria-pressed={selected}
+                    className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold transition ${
+                      selected
+                        ? 'bg-ink text-cream shadow-sm'
+                        : 'bg-white/70 text-ink/55 ring-1 ring-ink/10 hover:text-ink'
+                    }`}
                   >
-                    <span className="w-5 shrink-0 font-display text-lg text-ink/40 sm:w-6">
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-ink underline-offset-2 hover:underline">
-                        {p.name}
-                        {p.id === yourId ? ' (you)' : ''}
-                        {p.id === state.hostId ? (
-                          <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-ember">
-                            Host
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="truncate text-xs text-ink/50">
-                        {p.wordsFound.length} words
-                        {p.longestWord
-                          ? ` · longest ${p.longestWord.toUpperCase()}`
-                          : ''}
-                        {expanded ? ' · hide' : ' · show words'}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-display text-lg tabular-nums text-ink sm:text-xl">
-                      {p.score}
-                    </span>
+                    Board {i + 1}
                   </button>
-                  {expanded && (
-                    <div className="mt-3 flex flex-wrap gap-1.5 border-t border-ink/10 pt-3">
-                      {words.length === 0 ? (
-                        <p className="text-xs text-ink/45">No words found</p>
-                      ) : (
-                        words.map((w) => (
-                          <WordChip
-                            key={w}
-                            word={w}
-                            interactive={Boolean(board)}
-                            active={previewWord === w}
-                            onHighlight={setPreviewWord}
-                          />
-                        ))
-                      )}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
+                )
+              })}
+            </div>
+            {boards.length > 1 && (
+              <p className="mt-2 text-center text-[11px] text-ink/40">
+                Swipe or tap to switch boards
+                {eliminated ? ` · Eliminated: ${eliminated.name}` : ''}
+              </p>
+            )}
+          </nav>
 
-      {board && (
-        <section>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-            {activeRound ? `Round ${activeRound.wave} board` : 'Board preview'}
-          </h2>
-          <p className="mb-3 text-xs text-ink/45">
-            Hover or tap a word to see how it connected
-          </p>
-          <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
-            <MiniBoard
-              board={board}
-              path={previewWord ? previewPath : null}
-              word={previewWord ?? undefined}
-            />
-            <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
-              {previewWord
-                ? previewPath
-                  ? `${previewWord.toUpperCase()} path on this board`
-                  : `${previewWord.toUpperCase()} isn’t on this board`
-                : 'Select a found or missed word to highlight its path.'}
+          {/* Board X leaderboard */}
+          <section>
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
+              Board {safeIndex + 1} leaderboard
+            </h2>
+            <p className="mb-2 text-xs text-ink/45">
+              Words found on this board · tap a name to hide or show
             </p>
-          </div>
-        </section>
-      )}
+            <ol className="flex flex-col gap-2">
+              {rankedForBoard.map((entry, i) => {
+                const expanded = !collapsedIds.has(`${safeIndex}:${entry.playerId}`)
+                const collapseKey = `${safeIndex}:${entry.playerId}`
+                return (
+                  <li
+                    key={entry.playerId}
+                    className="rounded-xl bg-white/70 px-3 py-3 sm:px-4"
+                  >
+                    <button
+                      type="button"
+                      className="flex w-full min-h-12 items-center gap-3 text-left"
+                      onClick={() =>
+                        setCollapsedIds((prev) => {
+                          const next = new Set(prev)
+                          if (next.has(collapseKey)) next.delete(collapseKey)
+                          else next.add(collapseKey)
+                          return next
+                        })
+                      }
+                      aria-expanded={expanded}
+                    >
+                      <span className="w-5 shrink-0 font-display text-lg text-ink/40 sm:w-6">
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-ink underline-offset-2 hover:underline">
+                          {entry.name}
+                          {entry.playerId === yourId ? ' (you)' : ''}
+                          {entry.playerId === state.hostId ? (
+                            <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-ember">
+                              Host
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="truncate text-xs text-ink/50">
+                          {entry.words.length} words
+                          {expanded ? ' · hide' : ' · show words'}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-display text-lg tabular-nums text-ink sm:text-xl">
+                        {entry.score}
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-ink/10 pt-3">
+                        {entry.words.length === 0 ? (
+                          <p className="text-xs text-ink/45">No words found</p>
+                        ) : (
+                          entry.words.map((w) => (
+                            <WordChip
+                              key={w}
+                              word={w}
+                              interactive
+                              active={previewWord === w}
+                              onHighlight={setPreviewWord}
+                            />
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
 
-      {view !== 'rounds' && missed.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-            Missed words (solver)
-          </h2>
-          <p className="mb-3 text-xs text-ink/45">
-            Valid words left on the board(s) that nobody found — hover to preview
-            a path
-          </p>
-          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
-            {missed.map((w) => (
-              <WordChip
-                key={w}
-                word={w}
-                interactive={Boolean(board)}
-                active={previewWord === w}
-                onHighlight={setPreviewWord}
-              />
-            ))}
-          </div>
-        </section>
+          {/* Display grid for board X */}
+          {activeBoard && (
+            <section>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
+                Board {safeIndex + 1} preview
+              </h2>
+              <p className="mb-3 text-xs text-ink/45">
+                Hover or tap a word to see how it connected
+              </p>
+              <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
+                <MiniBoard
+                  board={activeBoard.board}
+                  path={previewWord ? previewPath : null}
+                  word={previewWord ?? undefined}
+                />
+                <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
+                  {previewWord
+                    ? previewPath
+                      ? `${previewWord.toUpperCase()} path on this board`
+                      : `${previewWord.toUpperCase()} isn’t on this board`
+                    : 'Select a found or missed word to highlight its path.'}
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* Missed words for board X */}
+          {missed.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
+                Board {safeIndex + 1} missed words
+              </h2>
+              <p className="mb-3 text-xs text-ink/45">
+                Valid words on this board that nobody found
+              </p>
+              <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
+                {missed.map((w) => (
+                  <WordChip
+                    key={w}
+                    word={w}
+                    interactive
+                    active={previewWord === w}
+                    onHighlight={setPreviewWord}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
       <div className="mt-auto flex flex-col gap-3 pb-2">
@@ -297,125 +319,5 @@ export function MatchResults() {
         </button>
       </div>
     </div>
-  )
-}
-
-function RoundPreview({
-  round,
-  roundIndex,
-  roundCount,
-  yourId,
-  hostId,
-  players,
-  previewWord,
-  onPreviewWord,
-  onRoundIndex,
-}: {
-  round: RoundRecap
-  roundIndex: number
-  roundCount: number
-  yourId: string | null
-  hostId: string
-  players: Array<{ id: string; name: string }>
-  previewWord: string | null
-  onPreviewWord: (word: string | null) => void
-  onRoundIndex: (index: number) => void
-}) {
-  const eliminated = players.find((p) => p.id === round.eliminatedPlayerId)
-  const missed = sortWordsLongestFirst(round.missedWords).slice(0, 40)
-
-  return (
-    <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          disabled={roundIndex <= 0}
-          onClick={() => onRoundIndex(roundIndex - 1)}
-          className="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink/60 hover:text-ink disabled:opacity-30"
-        >
-          ← Prev
-        </button>
-        <div className="text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/45">
-            Round {round.wave} of {roundCount}
-          </p>
-          {eliminated && (
-            <p className="mt-1 text-xs text-ink/50">
-              Eliminated: {eliminated.name}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          disabled={roundIndex >= roundCount - 1}
-          onClick={() => onRoundIndex(roundIndex + 1)}
-          className="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink/60 hover:text-ink disabled:opacity-30"
-        >
-          Next →
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-ink/50">
-          Words this round
-        </h2>
-        {round.playerWords.map((entry) => {
-          const words = sortWordsLongestFirst(entry.words)
-          return (
-            <div
-              key={entry.playerId}
-              className="rounded-xl bg-white/70 px-3 py-3 sm:px-4"
-            >
-              <p className="font-semibold text-ink">
-                {entry.name}
-                {entry.playerId === yourId ? ' (you)' : ''}
-                {entry.playerId === hostId ? (
-                  <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-ember">
-                    Host
-                  </span>
-                ) : null}
-              </p>
-              <p className="mb-2 text-xs text-ink/50">
-                {words.length} word{words.length === 1 ? '' : 's'}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {words.length === 0 ? (
-                  <p className="text-xs text-ink/45">No words found</p>
-                ) : (
-                  words.map((w) => (
-                    <WordChip
-                      key={w}
-                      word={w}
-                      interactive
-                      active={previewWord === w}
-                      onHighlight={onPreviewWord}
-                    />
-                  ))
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {missed.length > 0 && (
-        <div>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-            Missed this round
-          </h2>
-          <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3">
-            {missed.map((w) => (
-              <WordChip
-                key={w}
-                word={w}
-                interactive
-                active={previewWord === w}
-                onHighlight={onPreviewWord}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-    </section>
   )
 }

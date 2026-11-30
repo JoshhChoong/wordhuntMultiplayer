@@ -13,6 +13,8 @@ import {
 import type { TileCoord } from '../shared/types'
 
 const GRID = 4
+const FEEDBACK_MS = 1400
+const DRAG_STROKE = 'rgba(232, 93, 58, 0.85)'
 
 function keyOf([r, c]: TileCoord) {
   return `${r},${c}`
@@ -28,6 +30,8 @@ interface TileGeom {
   hitR: number
   coord: TileCoord
 }
+
+type FlashStyle = { background: string; color: string }
 
 export function Board() {
   const state = useGameStore((s) => s.state)
@@ -53,6 +57,8 @@ export function Board() {
     points?: number
     reason?: string
   } | null>(null)
+  const [flashPath, setFlashPath] = useState<TileCoord[] | null>(null)
+  const [flashStyle, setFlashStyle] = useState<FlashStyle | null>(null)
   const [boardFlash, setBoardFlash] = useState(false)
   const prevBoardKey = useRef<string | null>(null)
   const dragging = useRef(false)
@@ -104,6 +110,11 @@ export function Board() {
     if (!lastWordResult) return
     // Newest result wins: bump generation, remount toast (new key), restart fade
     const id = ++feedbackClearGen.current
+    const style =
+      lastWordResult.ok && lastWordResult.points != null
+        ? scorePopColorCss(lastWordResult.word.length)
+        : invalidWordColorCss()
+    setFlashStyle(style)
     setFeedback({
       id,
       ok: lastWordResult.ok,
@@ -112,9 +123,13 @@ export function Board() {
       reason: lastWordResult.reason,
     })
     const t = window.setTimeout(() => {
-      // Only the latest notification may clear the strip
+      // Only the latest notification may clear the strip / board flash
       setFeedback((current) => (current?.id === id ? null : current))
-    }, 1400)
+      if (feedbackClearGen.current === id) {
+        setFlashPath(null)
+        setFlashStyle(null)
+      }
+    }, FEEDBACK_MS)
     return () => clearTimeout(t)
   }, [lastWordResult])
 
@@ -130,6 +145,8 @@ export function Board() {
     const prevGrid = prev.slice(prev.indexOf(':') + 1)
     if (wave > prevWave && grid !== prevGrid) {
       setBoardFlash(true)
+      setFlashPath(null)
+      setFlashStyle(null)
       const t = window.setTimeout(() => setBoardFlash(false), 1600)
       return () => window.clearTimeout(t)
     }
@@ -198,7 +215,13 @@ export function Board() {
         .map((c) => board[c[0]][c[1]])
         .join('')
         .toLowerCase()
+      // Keep path lit until WORD_RESULT paints the flash color
+      setFlashPath(prev)
+      setFlashStyle(null)
       submitWord(word, prev)
+    } else {
+      setFlashPath(null)
+      setFlashStyle(null)
     }
     setPathBoth([])
   }
@@ -211,6 +234,9 @@ export function Board() {
     activePointer.current = e.pointerId
     containerRef.current?.setPointerCapture(e.pointerId)
     dragging.current = true
+    // New swipe cancels any lingering result flash
+    setFlashPath(null)
+    setFlashStyle(null)
     measure()
     const hit = hitTest(e.clientX, e.clientY)
     setPathBoth(hit ? [hit.coord] : [])
@@ -243,8 +269,10 @@ export function Board() {
     )
   }
 
-  const pathSet = new Set(path.map(keyOf))
-  const svgPoints = path
+  const dragActive = path.length > 0
+  const displayPath = dragActive ? path : (flashPath ?? [])
+  const pathSet = new Set(displayPath.map(keyOf))
+  const svgPoints = displayPath
     .map((c) => {
       const g = centers.find((x) => x.coord[0] === c[0] && x.coord[1] === c[1])
       return g ? `${g.cx},${g.cy}` : null
@@ -257,6 +285,11 @@ export function Board() {
       ? scorePopColorCss(feedback.word.length)
       : invalidWordColorCss()
     : null
+
+  const lineStroke = flashStyle?.background ?? DRAG_STROKE
+  const tileHighlight = flashStyle
+  // Between submit and WORD_RESULT, keep the path lit in ember
+  const pendingFlash = Boolean(flashPath && !flashStyle && !dragActive)
 
   // svh (not dvh): stable when mobile browser chrome shows/hides after a swipe
   const boardMax = 'min(100%, 24rem, calc(100svh - 14rem))'
@@ -337,11 +370,33 @@ export function Board() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="grid h-full grid-cols-4 grid-rows-4 gap-1.5 sm:gap-3">
+        {/* Path under tiles so letters stay clearly legible */}
+        <svg
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+          aria-hidden
+        >
+          {svgPoints && (
+            <polyline
+              points={svgPoints}
+              fill="none"
+              stroke={lineStroke}
+              strokeWidth={5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.9}
+            />
+          )}
+        </svg>
+
+        <div className="relative z-10 grid h-full grid-cols-4 grid-rows-4 gap-1.5 sm:gap-3">
           {board.flatMap((row, r) =>
             row.map((letter, c) => {
               const i = r * GRID + c
               const active = pathSet.has(keyOf([r, c]))
+              const flashing = Boolean(active && tileHighlight && !dragActive)
+              const draggingTile = Boolean(
+                active && (dragActive || pendingFlash),
+              )
               return (
                 <div
                   key={`${r}-${c}`}
@@ -349,10 +404,20 @@ export function Board() {
                     tileEls.current[i] = el
                   }}
                   className={`flex items-center justify-center rounded-xl font-display text-[clamp(1.25rem,6vw,1.875rem)] font-semibold shadow-sm sm:rounded-2xl ${
-                    active
+                    draggingTile
                       ? 'scale-[1.04] bg-ember text-white'
-                      : 'bg-tile text-ink'
+                      : flashing
+                        ? 'scale-[1.04]'
+                        : 'bg-tile text-ink'
                   } ${isSpectator ? 'opacity-70' : ''}`}
+                  style={
+                    flashing && tileHighlight
+                      ? {
+                          background: tileHighlight.background,
+                          color: tileHighlight.color,
+                        }
+                      : undefined
+                  }
                 >
                   {letter}
                 </div>
@@ -360,29 +425,6 @@ export function Board() {
             }),
           )}
         </div>
-
-        <svg
-          className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-          aria-hidden
-        >
-          {svgPoints && (
-            <polyline
-              points={svgPoints}
-              fill="none"
-              stroke="rgba(232, 93, 58, 0.85)"
-              strokeWidth={5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-          {path.map((c, idx) => {
-            const g = centers.find(
-              (x) => x.coord[0] === c[0] && x.coord[1] === c[1],
-            )
-            if (!g) return null
-            return <circle key={idx} cx={g.cx} cy={g.cy} r={7} fill="#E85D3A" />
-          })}
-        </svg>
       </div>
     </div>
   )
