@@ -127,7 +127,7 @@ export class WordHuntRoom extends Server<Env> {
       return
     }
 
-    const reason = 'Lobby closed — no activity for 5 minutes'
+    const reason = 'Lobby timed out'
     const payload = JSON.stringify({
       type: 'ROOM_CLOSED',
       reason,

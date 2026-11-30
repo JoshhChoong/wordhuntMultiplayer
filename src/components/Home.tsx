@@ -263,9 +263,28 @@ export function Home() {
       </form>
 
       {error && (
-        <p className="text-center text-sm text-danger" role="alert">
-          {error}
-        </p>
+        <div
+          className={`rounded-xl px-4 py-3 text-center ${
+            /timed out/i.test(error)
+              ? 'bg-danger/15 ring-2 ring-danger/40'
+              : 'bg-danger/10'
+          }`}
+          role="alert"
+        >
+          <p
+            className={`font-semibold text-danger ${
+              /timed out/i.test(error) ? 'text-base sm:text-lg' : 'text-sm'
+            }`}
+          >
+            {/timed out/i.test(error) ? 'Lobby timed out' : error}
+          </p>
+          {/timed out/i.test(error) && (
+            <p className="mt-1 text-sm text-danger/80">
+              No activity for 5 minutes. Create a new lobby or join with a fresh
+              code.
+            </p>
+          )}
+        </div>
       )}
     </div>
   )

@@ -356,8 +356,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
         } catch {
           /* ignore */
         }
+        const timedOut = /timed out|no activity|idle/i.test(msg.reason)
         set({
-          error: msg.reason,
+          error: timedOut
+            ? 'Lobby timed out — no activity for 5 minutes. Create or join a new lobby.'
+            : msg.reason,
           connecting: false,
           connected: false,
           screen: 'home',
@@ -397,11 +400,33 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
     })
 
-    socket.addEventListener('close', () => {
+    socket.addEventListener('close', (event) => {
       if (gen !== connectGeneration) return
-      if (get().socket === socket) {
-        set({ connected: false, connecting: false })
+      if (get().socket !== socket) return
+      const idleClose =
+        event.reason === 'idle' ||
+        /timed out|idle/i.test(event.reason ?? '')
+      // ROOM_CLOSED usually arrives first; if the socket drops as idle alone, still send home
+      if (idleClose && get().screen !== 'home') {
+        clearConnectTimer()
+        clearRoomFromUrl()
+        set({
+          error:
+            'Lobby timed out — no activity for 5 minutes. Create or join a new lobby.',
+          connecting: false,
+          connected: false,
+          screen: 'home',
+          socket: null,
+          state: null,
+          yourId: null,
+          roomCode: null,
+          scorePops: [],
+          chat: [],
+          lastWordResult: null,
+        })
+        return
       }
+      set({ connected: false, connecting: false })
     })
 
     socket.addEventListener('error', () => {
