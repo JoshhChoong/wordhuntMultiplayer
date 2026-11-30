@@ -1,54 +1,55 @@
 /**
  * Resolve the PartyKit WebSocket host for the current page.
  *
- * Critical for phones on LAN: if the UI is opened at http://192.168.x.x:5173,
- * we must NOT use 127.0.0.1 (that is the phone itself). Use the page hostname
- * with PartyKit's port instead. On a deployed *.partykit.dev site, use the
- * same host as the page.
+ * - Desktop localhost → 127.0.0.1:1999
+ * - Phone on LAN (Vite at 192.168.x.x:5173) → 192.168.x.x:1999
+ * - Frontend on PartyKit (*.partykit.dev) → same host
+ * - Frontend on Vercel/Netlify/etc. → MUST set VITE_PARTYKIT_HOST to the
+ *   deployed PartyKit host (e.g. word-hunt-br.<user>.partykit.dev)
  */
 export function resolvePartyHost(): string {
   const fromEnv = (import.meta.env.VITE_PARTYKIT_HOST as string | undefined)?.trim()
+  const usableEnv =
+    fromEnv &&
+    !fromEnv.includes('127.0.0.1') &&
+    fromEnv !== 'localhost' &&
+    !fromEnv.startsWith('localhost:')
+      ? fromEnv.replace(/^https?:\/\//, '').replace(/\/$/, '')
+      : undefined
 
   if (typeof window === 'undefined') {
-    return fromEnv || '127.0.0.1:1999'
+    return usableEnv || fromEnv || '127.0.0.1:1999'
   }
 
   const { hostname, host } = window.location
   const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1'
   const isPartykitHost =
-    hostname.endsWith('.partykit.dev') ||
-    hostname.endsWith('.partykit.se') ||
-    hostname.includes('partykit')
+    hostname.endsWith('.partykit.dev') || hostname.endsWith('.partykit.se')
 
-  // Deployed PartyKit / production site → same origin as the page
-  if (isPartykitHost || import.meta.env.PROD) {
-    if (
-      fromEnv &&
-      !fromEnv.includes('127.0.0.1') &&
-      !fromEnv.includes('localhost')
-    ) {
-      return fromEnv
-    }
-    return host
+  // App is served by PartyKit itself → WebSocket on same origin
+  if (isPartykitHost) {
+    return usableEnv || host
   }
 
-  // Desktop local vite
+  // Separate static host (Vercel, etc.) → PartyKit backend from env
+  if (usableEnv) {
+    return usableEnv
+  }
+
+  // Local vite on this machine
   if (isLocalHost) {
     return fromEnv || '127.0.0.1:1999'
   }
 
-  // Phone / other device hitting Vite via LAN IP (e.g. 192.168.1.71:5173)
-  // PartyKit listens on :1999 on the same machine.
-  if (fromEnv && !fromEnv.includes('127.0.0.1') && !fromEnv.includes('localhost')) {
-    return fromEnv
+  // Dev: phone hitting Vite via LAN IP
+  if (!import.meta.env.PROD) {
+    return `${hostname}:1999`
   }
-  return `${hostname}:1999`
+
+  // Production static host with no PartyKit env — cannot use vercel.app as WS host
+  return ''
 }
 
-export function partySocketUrl(room: string): string {
-  const host = resolvePartyHost()
-  const secure =
-    typeof window !== 'undefined' && window.location.protocol === 'https:'
-  const scheme = secure ? 'wss' : 'ws'
-  return `${scheme}://${host}/parties/main/${encodeURIComponent(room)}`
+export function partyHostMissingMessage(): string {
+  return 'Missing VITE_PARTYKIT_HOST. Deploy PartyKit (npx partykit deploy), set VITE_PARTYKIT_HOST to word-hunt-br.<you>.partykit.dev in Vercel, then redeploy the frontend.'
 }

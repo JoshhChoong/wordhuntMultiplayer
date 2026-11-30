@@ -13,7 +13,18 @@ npm run dev          # PartyKit (:1999) + Vite (:5173)
 
 **Phones on the same Wi‑Fi:** open the LAN URL Vite prints (e.g. `http://192.168.1.71:5173`) — **not** `localhost`. Invite links use that same origin so WebSockets hit `<lan-ip>:1999` (PartyKit already listens on `0.0.0.0`).
 
-**Deploy:** `npm run build && npm run deploy` — production clients use `window.location.host` for WebSockets (do not bake `127.0.0.1` into the build).
+**Deploy (Vercel UI + PartyKit sockets):**
+
+```bash
+npx partykit login
+npx partykit deploy          # prints word-hunt-br.<you>.partykit.dev
+```
+
+In **Vercel → Project → Settings → Environment Variables** set:
+
+`VITE_PARTYKIT_HOST=word-hunt-br.<you>.partykit.dev`
+
+Then redeploy the frontend. Vercel only hosts the static app — WebSockets must hit PartyKit.
 
 ```bash
 npm test            # unit + live PartyKit tests

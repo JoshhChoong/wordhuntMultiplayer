@@ -7,7 +7,7 @@ import type {
   ServerMessage,
   TileCoord,
 } from '../shared/types'
-import { resolvePartyHost } from '../lib/partyHost'
+import { partyHostMissingMessage, resolvePartyHost } from '../lib/partyHost'
 import {
   playElimination,
   playVictory,
@@ -192,6 +192,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const host = resolvePartyHost()
     const gen = ++connectGeneration
 
+    if (!host) {
+      set({
+        screen: 'home',
+        connecting: false,
+        connected: false,
+        socket: null,
+        error: partyHostMissingMessage(),
+      })
+      return
+    }
+
     const socket = new PartySocket({
       host,
       room: roomCode,
@@ -321,8 +332,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.addEventListener('error', () => {
       if (gen !== connectGeneration) return
       clearConnectTimer()
+      const onVercel = window.location.hostname.includes('vercel.app')
       set({
-        error: `Connection failed (${host}). On phones use this device's Wi‑Fi URL, not localhost.`,
+        error: onVercel
+          ? `Can't reach PartyKit at ${host}. Set VITE_PARTYKIT_HOST in Vercel to your *.partykit.dev host and redeploy.`
+          : `Connection failed (${host}). On phones open the Wi‑Fi URL (not localhost).`,
         connecting: false,
         connected: false,
         screen: 'home',
