@@ -13,7 +13,7 @@ export function MatchResults() {
   const yourId = useGameStore((s) => s.yourId)
   const playAgain = useGameStore((s) => s.playAgain)
   const goHome = useGameStore((s) => s.goHome)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
   const [previewWord, setPreviewWord] = useState<string | null>(null)
   const [view, setView] = useState<ResultsView>('leaderboard')
   const [roundIndex, setRoundIndex] = useState(0)
@@ -146,100 +146,80 @@ export function MatchResults() {
           }}
         />
       ) : (
-        <>
-          <section>
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
-              Leaderboard
-            </h2>
-            <p className="mb-2 text-xs text-ink/45">Tap a name to see their words</p>
-            <ol className="flex flex-col gap-2">
-              {ranked.map((p, i) => {
-                const expanded = openId === p.id
-                const words = sortWordsLongestFirst(p.wordsFound)
-                return (
-                  <li
-                    key={p.id}
-                    className="rounded-xl bg-white/70 px-3 py-3 sm:px-4"
+        <section>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
+            Leaderboard
+          </h2>
+          <p className="mb-2 text-xs text-ink/45">Tap a name to hide or show words</p>
+          <ol className="flex flex-col gap-2">
+            {ranked.map((p, i) => {
+              const expanded = !collapsedIds.has(p.id)
+              const words = sortWordsLongestFirst(p.wordsFound)
+              return (
+                <li
+                  key={p.id}
+                  className="rounded-xl bg-white/70 px-3 py-3 sm:px-4"
+                >
+                  <button
+                    type="button"
+                    className="flex w-full min-h-12 items-center gap-3 text-left"
+                    onClick={() =>
+                      setCollapsedIds((prev) => {
+                        const next = new Set(prev)
+                        if (next.has(p.id)) next.delete(p.id)
+                        else next.add(p.id)
+                        return next
+                      })
+                    }
+                    aria-expanded={expanded}
                   >
-                    <button
-                      type="button"
-                      className="flex w-full min-h-12 items-center gap-3 text-left"
-                      onClick={() =>
-                        setOpenId((id) => (id === p.id ? null : p.id))
-                      }
-                      aria-expanded={expanded}
-                    >
-                      <span className="w-5 shrink-0 font-display text-lg text-ink/40 sm:w-6">
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-ink underline-offset-2 hover:underline">
-                          {p.name}
-                          {p.id === yourId ? ' (you)' : ''}
-                          {p.id === state.hostId ? (
-                            <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-ember">
-                              Host
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="truncate text-xs text-ink/50">
-                          {p.wordsFound.length} words
-                          {p.longestWord
-                            ? ` · longest ${p.longestWord.toUpperCase()}`
-                            : ''}
-                          {expanded ? ' · hide' : ' · show words'}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-display text-lg tabular-nums text-ink sm:text-xl">
-                        {p.score}
-                      </span>
-                    </button>
-                    {expanded && (
-                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-ink/10 pt-3">
-                        {words.length === 0 ? (
-                          <p className="text-xs text-ink/45">No words found</p>
-                        ) : (
-                          words.map((w) => (
-                            <WordChip
-                              key={w}
-                              word={w}
-                              interactive={Boolean(board)}
-                              active={previewWord === w}
-                              onHighlight={setPreviewWord}
-                            />
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-          </section>
-
-          {missed.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-                Missed words (solver)
-              </h2>
-              <p className="mb-3 text-xs text-ink/45">
-                Valid words left on the board(s) that nobody found — hover to
-                preview a path
-              </p>
-              <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
-                {missed.map((w) => (
-                  <WordChip
-                    key={w}
-                    word={w}
-                    interactive={Boolean(board)}
-                    active={previewWord === w}
-                    onHighlight={setPreviewWord}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
+                    <span className="w-5 shrink-0 font-display text-lg text-ink/40 sm:w-6">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-ink underline-offset-2 hover:underline">
+                        {p.name}
+                        {p.id === yourId ? ' (you)' : ''}
+                        {p.id === state.hostId ? (
+                          <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-ember">
+                            Host
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="truncate text-xs text-ink/50">
+                        {p.wordsFound.length} words
+                        {p.longestWord
+                          ? ` · longest ${p.longestWord.toUpperCase()}`
+                          : ''}
+                        {expanded ? ' · hide' : ' · show words'}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-display text-lg tabular-nums text-ink sm:text-xl">
+                      {p.score}
+                    </span>
+                  </button>
+                  {expanded && (
+                    <div className="mt-3 flex flex-wrap gap-1.5 border-t border-ink/10 pt-3">
+                      {words.length === 0 ? (
+                        <p className="text-xs text-ink/45">No words found</p>
+                      ) : (
+                        words.map((w) => (
+                          <WordChip
+                            key={w}
+                            word={w}
+                            interactive={Boolean(board)}
+                            active={previewWord === w}
+                            onHighlight={setPreviewWord}
+                          />
+                        ))
+                      )}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        </section>
       )}
 
       {board && (
@@ -248,7 +228,7 @@ export function MatchResults() {
             {activeRound ? `Round ${activeRound.wave} board` : 'Board preview'}
           </h2>
           <p className="mb-3 text-xs text-ink/45">
-            Hover or tap a word above to see how it connected
+            Hover or tap a word to see how it connected
           </p>
           <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
             <MiniBoard
@@ -263,6 +243,29 @@ export function MatchResults() {
                   : `${previewWord.toUpperCase()} isn’t on this board`
                 : 'Select a found or missed word to highlight its path.'}
             </p>
+          </div>
+        </section>
+      )}
+
+      {view !== 'rounds' && missed.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
+            Missed words (solver)
+          </h2>
+          <p className="mb-3 text-xs text-ink/45">
+            Valid words left on the board(s) that nobody found — hover to preview
+            a path
+          </p>
+          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
+            {missed.map((w) => (
+              <WordChip
+                key={w}
+                word={w}
+                interactive={Boolean(board)}
+                active={previewWord === w}
+                onHighlight={setPreviewWord}
+              />
+            ))}
           </div>
         </section>
       )}

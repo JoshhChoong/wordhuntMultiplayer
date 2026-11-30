@@ -16,8 +16,6 @@ export function MiniBoard({
   word?: string
 }) {
   const pathSet = new Set((path ?? []).map(keyOf))
-  const order = new Map<string, number>()
-  ;(path ?? []).forEach((coord, i) => order.set(keyOf(coord), i + 1))
 
   const points = (path ?? [])
     .map(([r, c]) => {
@@ -43,40 +41,10 @@ export function MiniBoard({
         {word || '\u00a0'}
       </p>
       <div className="relative aspect-square w-full">
-        <div className="grid h-full grid-cols-4 grid-rows-4 gap-1">
-          {board.map((row, r) =>
-            row.map((letter, c) => {
-              const active = pathSet.has(keyOf([r, c]))
-              const step = order.get(keyOf([r, c]))
-              return (
-                <div
-                  key={`${r}-${c}`}
-                  className={`relative flex items-center justify-center rounded-md font-display text-sm font-semibold sm:rounded-lg sm:text-base ${
-                    active ? 'shadow-sm' : 'bg-tile text-ink/70'
-                  }`}
-                  style={
-                    active && highlight
-                      ? {
-                          background: highlight.background,
-                          color: highlight.color,
-                        }
-                      : undefined
-                  }
-                >
-                  {letter}
-                  {step != null && (
-                    <span className="absolute right-0.5 top-0.5 text-[8px] font-bold leading-none opacity-80">
-                      {step}
-                    </span>
-                  )}
-                </div>
-              )
-            }),
-          )}
-        </div>
+        {/* Path drawn under tiles so letters stay legible */}
         {points && (
           <svg
-            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+            className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             aria-hidden
@@ -89,10 +57,35 @@ export function MiniBoard({
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
-              opacity={0.9}
+              opacity={0.85}
             />
           </svg>
         )}
+        <div className="relative z-10 grid h-full grid-cols-4 grid-rows-4 gap-1">
+          {board.map((row, r) =>
+            row.map((letter, c) => {
+              const active = pathSet.has(keyOf([r, c]))
+              return (
+                <div
+                  key={`${r}-${c}`}
+                  className={`flex items-center justify-center rounded-md font-display text-sm font-semibold sm:rounded-lg sm:text-base ${
+                    active ? 'shadow-sm' : 'bg-tile text-ink/70'
+                  }`}
+                  style={
+                    active && highlight
+                      ? {
+                          background: highlight.background,
+                          color: highlight.color,
+                        }
+                      : undefined
+                  }
+                >
+                  {letter}
+                </div>
+              )
+            }),
+          )}
+        </div>
       </div>
       <p className="mt-1.5 h-4 text-center text-[10px] text-ink/45">{status}</p>
     </div>
