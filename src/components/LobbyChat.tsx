@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useGameStore } from '../store/gameStore'
 
 export function LobbyChat() {
-  const chat = useGameStore((s) => s.state?.chat ?? [])
+  // Use store.chat — never `state?.chat ?? []` (new [] each select → React #185)
+  const chat = useGameStore((s) => s.chat)
   const yourId = useGameStore((s) => s.yourId)
   const sendChat = useGameStore((s) => s.sendChat)
   const [text, setText] = useState('')

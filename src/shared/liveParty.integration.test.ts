@@ -31,7 +31,11 @@ async function partykitUp(): Promise<boolean> {
   }
 }
 
-function connect(room: string, name: string) {
+function connect(
+  room: string,
+  name: string,
+  intent: 'create' | 'join' = 'create',
+) {
   const socket = new PartySocket({ host: HOST, room })
   let yourId = ''
   let state: RoomState | null = null
@@ -42,7 +46,7 @@ function connect(room: string, name: string) {
   const ready = new Promise<void>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('connect timeout')), 8000)
     socket.addEventListener('open', () => {
-      socket.send(JSON.stringify({ type: 'JOIN', name }))
+      socket.send(JSON.stringify({ type: 'JOIN', name, intent }))
     })
     socket.addEventListener('message', (e) => {
       const msg = JSON.parse(String(e.data)) as ServerMessage
@@ -113,9 +117,10 @@ const online = await partykitUp()
 describe.runIf(online)('live PartyKit workflow', () => {
   it('runs lobby → match → disconnect victory', async () => {
     const room = `T${Math.random().toString(36).slice(2, 6).toUpperCase()}`
-    const host = connect(room, 'Host')
-    const guest = connect(room, 'Guest')
-    await Promise.all([host.ready, guest.ready])
+    const host = connect(room, 'Host', 'create')
+    await host.ready
+    const guest = connect(room, 'Guest', 'join')
+    await guest.ready
     await host.waitFor((s) => s.players.length >= 2, 8000)
 
     host.send({ type: 'START_MATCH' })
@@ -133,11 +138,20 @@ describe.runIf(online)('live PartyKit workflow', () => {
     host.close()
   }, 90000)
 
+  it('rejects join to an empty / missing lobby', async () => {
+    const room = `Z${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+    const ghost = connect(room, 'Ghost', 'join')
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(ghost.errors.some((e) => /no lobby found/i.test(e))).toBe(true)
+    ghost.close()
+  }, 10000)
+
   it('rejects non-host start and returns WORD_RESULT for a submit', async () => {
     const room = `W${Math.random().toString(36).slice(2, 6).toUpperCase()}`
-    const host = connect(room, 'Host')
-    const guest = connect(room, 'Guest')
-    await Promise.all([host.ready, guest.ready])
+    const host = connect(room, 'Host', 'create')
+    await host.ready
+    const guest = connect(room, 'Guest', 'join')
+    await guest.ready
     await host.waitFor((s) => s.players.length >= 2, 8000)
 
     guest.send({ type: 'START_MATCH' })

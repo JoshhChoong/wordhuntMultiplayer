@@ -83,9 +83,12 @@ interface GameStore {
 
   socket: PartySocket | null
 
+  /** Whether the current connection is creating a room or joining an existing one */
+  joinIntent: 'create' | 'join'
+
   createLobby: () => void
   joinLobby: (code: string) => void
-  connectToRoom: (code: string) => void
+  connectToRoom: (code: string, intent?: 'create' | 'join') => void
   disconnect: () => void
   send: (msg: ClientMessage) => void
   startMatch: () => void
@@ -143,6 +146,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   error: null,
   partyHost: null,
   socket: null,
+  joinIntent: 'create',
 
   createLobby: () => {
     if (!get().displayName.trim()) {
@@ -162,7 +166,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     })
     clearRoomFromUrl()
     const code = randomRoomCode(get().roomCode)
-    get().connectToRoom(code)
+    get().connectToRoom(code, 'create')
   },
 
   joinLobby: (code: string) => {
@@ -178,10 +182,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       set({ error: 'Enter a 4-letter room code' })
       return
     }
-    get().connectToRoom(clean)
+    get().connectToRoom(clean, 'join')
   },
 
-  connectToRoom: (code: string) => {
+  connectToRoom: (code: string, intent = 'join') => {
     const prev = get().socket
     if (prev) {
       try {
@@ -247,8 +251,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
         return
       }
       set({ connected: true, connecting: true, error: null, partyHost: host })
+      const joinIntent = get().joinIntent
       socket.send(
-        JSON.stringify({ type: 'JOIN', name } satisfies ClientMessage),
+        JSON.stringify({
+          type: 'JOIN',
+          name,
+          intent: joinIntent,
+        } satisfies ClientMessage),
       )
     })
 
@@ -263,9 +272,20 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
       if (msg.type === 'STATE_UPDATE') {
         clearConnectTimer()
-        const prevState = get().state
         const next = msg.state
+        const youInRoom = next.players.some((p) => p.id === msg.yourId)
+        // onConnect sends a snapshot before JOIN — ignore until we're in the roster
+        if (!youInRoom) {
+          set({
+            yourId: msg.yourId,
+            connected: true,
+            connecting: true,
+            partyHost: host,
+          })
+          return
+        }
 
+        const prevState = get().state
         if (
           prevState &&
           next.phase === 'playing' &&
@@ -340,18 +360,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
           lastWordResult: null,
         })
       } else if (msg.type === 'ERROR') {
-        const neverJoined = get().state === null
+        const youId = get().yourId
+        const joined = Boolean(
+          youId && get().state?.players.some((p) => p.id === youId),
+        )
         set({ error: msg.message, connecting: false })
-        if (neverJoined) {
+        if (!joined) {
           clearConnectTimer()
-          socket.close()
+          try {
+            socket.close()
+          } catch {
+            /* ignore */
+          }
           clearRoomFromUrl()
           set({
             screen: 'home',
             socket: null,
             connected: false,
+            connecting: false,
             roomCode: null,
             yourId: null,
+            state: null,
+            chat: [],
           })
         }
       }
@@ -390,6 +420,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       socket,
       roomCode,
       partyHost: host,
+      joinIntent: intent,
       screen: 'lobby',
       state: null,
       lastWordResult: null,
@@ -475,7 +506,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       set({ screen: 'home', error: 'No room to reconnect' })
       return
     }
-    get().connectToRoom(code)
+    get().connectToRoom(code, get().joinIntent)
   },
 }))
 

@@ -107,21 +107,22 @@ export function Board() {
     return () => clearTimeout(t)
   }, [lastWordResult])
 
+  const wave = state?.wave ?? 0
   useEffect(() => {
-    if (!board || !state) return
-    const key = `${state.wave}:${board.flat().join('')}`
+    if (!board) return
+    const grid = board.flat().join('')
+    const key = `${wave}:${grid}`
     const prev = prevBoardKey.current
     prevBoardKey.current = key
     if (!prev) return
     const prevWave = Number(prev.split(':')[0])
     const prevGrid = prev.slice(prev.indexOf(':') + 1)
-    const grid = board.flat().join('')
-    if (state.wave > prevWave && grid !== prevGrid) {
+    if (wave > prevWave && grid !== prevGrid) {
       setBoardFlash(true)
       const t = window.setTimeout(() => setBoardFlash(false), 1600)
       return () => window.clearTimeout(t)
     }
-  }, [board, state])
+  }, [board, wave])
 
   const letterAt = (coord: TileCoord) => {
     if (!board) return ''

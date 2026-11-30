@@ -199,7 +199,7 @@ export class WordHuntRoom extends Server<Env> {
 
     switch (msg.type) {
       case 'JOIN':
-        this.handleJoin(sender, msg.name)
+        this.handleJoin(sender, msg.name, msg.intent ?? 'join')
         break
       case 'START_MATCH':
         this.handleStart(sender)
@@ -243,7 +243,11 @@ export class WordHuntRoom extends Server<Env> {
     }
   }
 
-  private handleJoin(conn: Connection, name: string) {
+  private handleJoin(
+    conn: Connection,
+    name: string,
+    intent: 'create' | 'join' = 'join',
+  ) {
     const trimmed = name.trim().slice(0, 16)
     if (!trimmed) {
       this.send(conn, { type: 'ERROR', message: 'Name required' })
@@ -255,6 +259,20 @@ export class WordHuntRoom extends Server<Env> {
       existing.name = trimmed
       this.touchActivity()
       this.broadcastState()
+      return
+    }
+
+    // Joiners must land in a real lobby/match — don't spawn empty rooms from typos
+    if (intent === 'join' && this.state.players.length === 0) {
+      this.send(conn, {
+        type: 'ERROR',
+        message: 'No lobby found with that code. Check the code or create a new lobby.',
+      })
+      try {
+        conn.close(1000, 'no-room')
+      } catch {
+        /* ignore */
+      }
       return
     }
 

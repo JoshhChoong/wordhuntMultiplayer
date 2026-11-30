@@ -48,7 +48,12 @@ export interface RoomState {
 
 /** Client → Server */
 export type ClientMessage =
-  | { type: 'JOIN'; name: string }
+  | {
+      type: 'JOIN'
+      name: string
+      /** create = allow empty room; join = require an existing lobby/match */
+      intent?: 'create' | 'join'
+    }
   | { type: 'START_MATCH' }
   | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
   | { type: 'PLAY_AGAIN' }
