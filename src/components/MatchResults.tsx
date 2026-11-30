@@ -130,31 +130,6 @@ export function MatchResults() {
         </div>
       )}
 
-      {board && (
-        <section>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-            {activeRound ? `Round ${activeRound.wave} board` : 'Board preview'}
-          </h2>
-          <p className="mb-3 text-xs text-ink/45">
-            Hover or tap a word to see how it connected
-          </p>
-          <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
-            <MiniBoard
-              board={board}
-              path={previewWord ? previewPath : null}
-              word={previewWord ?? undefined}
-            />
-            <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
-              {previewWord
-                ? previewPath
-                  ? `${previewWord.toUpperCase()} path on this board`
-                  : `${previewWord.toUpperCase()} isn’t on this board`
-                : 'Select a found or missed word to highlight its path.'}
-            </p>
-          </div>
-        </section>
-      )}
-
       {view === 'rounds' && activeRound ? (
         <RoundPreview
           round={activeRound}
@@ -265,6 +240,31 @@ export function MatchResults() {
             </section>
           )}
         </>
+      )}
+
+      {board && (
+        <section>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
+            {activeRound ? `Round ${activeRound.wave} board` : 'Board preview'}
+          </h2>
+          <p className="mb-3 text-xs text-ink/45">
+            Hover or tap a word above to see how it connected
+          </p>
+          <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
+            <MiniBoard
+              board={board}
+              path={previewWord ? previewPath : null}
+              word={previewWord ?? undefined}
+            />
+            <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
+              {previewWord
+                ? previewPath
+                  ? `${previewWord.toUpperCase()} path on this board`
+                  : `${previewWord.toUpperCase()} isn’t on this board`
+                : 'Select a found or missed word to highlight its path.'}
+            </p>
+          </div>
+        </section>
       )}
 
       <div className="mt-auto flex flex-col gap-3 pb-2">

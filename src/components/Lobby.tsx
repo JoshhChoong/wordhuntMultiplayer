@@ -123,27 +123,18 @@ export function Lobby() {
         )}
       </div>
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => void onCopyInvite()}
-          className={`min-h-12 w-full rounded-xl border px-4 py-3 text-sm font-semibold transition ${
-            copied
-              ? 'border-forest/40 bg-forest/15 text-forest'
-              : 'border-ink/15 bg-white/70 text-ink hover:bg-white'
-          }`}
-        >
-          {copied ? 'Copied!' : 'Copy Invite Link'}
-        </button>
-        {copied && (
-          <span
-            role="status"
-            className="invite-copied-pop pointer-events-none absolute -top-9 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-cream shadow-lg"
-          >
-            Copied
-          </span>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => void onCopyInvite()}
+        aria-live="polite"
+        className={`min-h-12 w-full rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+          copied
+            ? 'border-[#7eb8a8] bg-[#c5e8dc] text-[#146b5a]'
+            : 'border-ink/15 bg-white/70 text-ink hover:bg-white'
+        }`}
+      >
+        {copied ? 'Copied!' : 'Copy Invite Link'}
+      </button>
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">

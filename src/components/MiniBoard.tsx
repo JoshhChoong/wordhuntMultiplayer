@@ -1,3 +1,4 @@
+import { scorePopColorCss } from '../shared/scorePopColor'
 import type { TileCoord } from '../shared/types'
 
 function keyOf([r, c]: TileCoord) {
@@ -29,10 +30,16 @@ export function MiniBoard({
   const status =
     word && !path ? 'Not on this board' : word && path ? 'Path highlighted' : '\u00a0'
 
+  const highlight = word ? scorePopColorCss(word.length) : null
+  const stroke = highlight?.background ?? 'rgba(232, 93, 58, 0.85)'
+
   return (
     <div className="w-full max-w-[11rem]">
       {/* Fixed chrome so hover/select never resizes the preview card */}
-      <p className="mb-1.5 h-5 truncate text-center font-display text-sm font-semibold uppercase tracking-wide text-ember">
+      <p
+        className="mb-1.5 h-5 truncate text-center font-display text-sm font-semibold uppercase tracking-wide"
+        style={highlight ? { color: highlight.background } : undefined}
+      >
         {word || '\u00a0'}
       </p>
       <div className="relative aspect-square w-full">
@@ -45,10 +52,16 @@ export function MiniBoard({
                 <div
                   key={`${r}-${c}`}
                   className={`relative flex items-center justify-center rounded-md font-display text-sm font-semibold sm:rounded-lg sm:text-base ${
-                    active
-                      ? 'bg-ember text-white shadow-sm'
-                      : 'bg-tile text-ink/70'
+                    active ? 'shadow-sm' : 'bg-tile text-ink/70'
                   }`}
+                  style={
+                    active && highlight
+                      ? {
+                          background: highlight.background,
+                          color: highlight.color,
+                        }
+                      : undefined
+                  }
                 >
                   {letter}
                   {step != null && (
@@ -71,11 +84,12 @@ export function MiniBoard({
             <polyline
               points={points}
               fill="none"
-              stroke="rgba(255, 255, 255, 0.85)"
+              stroke={stroke}
               strokeWidth={2.5}
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
+              opacity={0.9}
             />
           </svg>
         )}

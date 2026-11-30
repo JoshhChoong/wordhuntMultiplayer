@@ -106,29 +106,6 @@
   animation: score-pop-rise 1.5s ease-out forwards;
 }
 
-@keyframes invite-copied-pop {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 4px);
-  }
-  12% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  75% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -2px);
-  }
-}
-
-.invite-copied-pop {
-  animation: invite-copied-pop 1.5s ease-out forwards;
-}
-
 /* Opacity-only — no scale, so the board never looks like it shifts under the toast */
 @keyframes word-result-pop {
   0% {
