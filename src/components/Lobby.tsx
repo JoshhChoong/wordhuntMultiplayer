@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { MAX_PLAYERS } from '../shared/types'
 import { LobbyChat } from './LobbyChat'
@@ -16,6 +17,21 @@ export function Lobby() {
   const error = useGameStore((s) => s.error)
   const partyHost = useGameStore((s) => s.partyHost)
   const roomCode = useGameStore((s) => s.roomCode)
+  const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    }
+  }, [])
+
+  const onCopyInvite = async () => {
+    await copyInviteLink()
+    setCopied(true)
+    if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(false), 1600)
+  }
 
   if (!state) {
     return (
@@ -33,7 +49,7 @@ export function Lobby() {
           <p className="break-all text-xs text-ink/40">Server: {partyHost}</p>
         )}
         {roomCode && (
-          <p className="font-display text-2xl tracking-[0.2em] text-ink">
+          <p className="font-code text-2xl uppercase text-ink">
             {roomCode}
           </p>
         )}
@@ -81,7 +97,7 @@ export function Lobby() {
           <p className="text-xs uppercase tracking-widest text-ink/45">
             Room code
           </p>
-          <p className="font-display text-3xl tracking-[0.18em] text-ink sm:text-4xl sm:tracking-[0.2em]">
+          <p className="font-code text-3xl uppercase text-ink sm:text-4xl">
             {state.code}
           </p>
         </div>
@@ -107,13 +123,27 @@ export function Lobby() {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => void copyInviteLink()}
-        className="min-h-12 rounded-xl border border-ink/15 bg-white/70 px-4 py-3 text-sm font-semibold text-ink hover:bg-white"
-      >
-        Copy Invite Link
-      </button>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => void onCopyInvite()}
+          className={`min-h-12 w-full rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+            copied
+              ? 'border-forest/40 bg-forest/15 text-forest'
+              : 'border-ink/15 bg-white/70 text-ink hover:bg-white'
+          }`}
+        >
+          {copied ? 'Copied!' : 'Copy Invite Link'}
+        </button>
+        {copied && (
+          <span
+            role="status"
+            className="invite-copied-pop pointer-events-none absolute -top-9 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-cream shadow-lg"
+          >
+            Copied
+          </span>
+        )}
+      </div>
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">

@@ -343,6 +343,52 @@ describe('elimination → victory workflow', () => {
     expect(engine.state.board).toEqual(board3)
     expect(engine.activePlayers()).toHaveLength(2)
   })
+
+  it('archives round history with board and words found', () => {
+    const engine = new MatchEngine('HIST', (w) => DICT.has(w))
+    engine.join('p1', 'Alice')
+    engine.join('p2', 'Bob')
+    engine.join('p3', 'Cara')
+    engine.join('p4', 'Dan')
+    engine.start('p1', BOARD, ['cat', 'care', 'ton'])
+
+    engine.submit('p1', 'cat', PATHS.cat)
+    engine.submit('p2', 'care', PATHS.care)
+
+    engine.state.players[0].score = 400
+    engine.state.players[1].score = 300
+    engine.state.players[2].score = 200
+    engine.state.players[3].score = 100
+
+    const board2: string[][] = [
+      ['D', 'O', 'G', 'S'],
+      ['A', 'B', 'C', 'D'],
+      ['E', 'F', 'G', 'H'],
+      ['I', 'J', 'K', 'L'],
+    ]
+    engine.eliminate({ board: board2, words: ['dog'] })
+
+    expect(engine.state.roundHistory).toHaveLength(1)
+    expect(engine.state.roundHistory[0].wave).toBe(1)
+    expect(engine.state.roundHistory[0].board).toEqual(BOARD)
+    expect(engine.state.roundHistory[0].eliminatedPlayerId).toBe('p4')
+    expect(
+      engine.state.roundHistory[0].playerWords.find((p) => p.playerId === 'p1')
+        ?.words,
+    ).toEqual(['cat'])
+    expect(engine.state.roundHistory[0].missedWords).toContain('ton')
+
+    // Finish the match to archive the final board too
+    const alive = engine.activePlayers()
+    alive.forEach((p, i) => {
+      p.score = (3 - i) * 100
+    })
+    engine.eliminate()
+    engine.eliminate()
+    expect(engine.state.phase).toBe('finished')
+    expect(engine.state.roundHistory.length).toBeGreaterThanOrEqual(2)
+    expect(engine.state.roundHistory.at(-1)?.board).toBeTruthy()
+  })
 })
 
 

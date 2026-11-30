@@ -18,7 +18,6 @@ export function MiniBoard({
   const order = new Map<string, number>()
   ;(path ?? []).forEach((coord, i) => order.set(keyOf(coord), i + 1))
 
-  // Approximate centers on a unit square for the path polyline
   const points = (path ?? [])
     .map(([r, c]) => {
       const x = ((c + 0.5) / 4) * 100
@@ -27,13 +26,15 @@ export function MiniBoard({
     })
     .join(' ')
 
+  const status =
+    word && !path ? 'Not on this board' : word && path ? 'Path highlighted' : '\u00a0'
+
   return (
     <div className="w-full max-w-[11rem]">
-      {word && (
-        <p className="mb-1.5 text-center font-display text-sm font-semibold uppercase tracking-wide text-ember">
-          {word}
-        </p>
-      )}
+      {/* Fixed chrome so hover/select never resizes the preview card */}
+      <p className="mb-1.5 h-5 truncate text-center font-display text-sm font-semibold uppercase tracking-wide text-ember">
+        {word || '\u00a0'}
+      </p>
       <div className="relative aspect-square w-full">
         <div className="grid h-full grid-cols-4 grid-rows-4 gap-1">
           {board.map((row, r) =>
@@ -79,11 +80,7 @@ export function MiniBoard({
           </svg>
         )}
       </div>
-      {!path && word && (
-        <p className="mt-1.5 text-center text-[10px] text-ink/45">
-          Not on this board
-        </p>
-      )}
+      <p className="mt-1.5 h-4 text-center text-[10px] text-ink/45">{status}</p>
     </div>
   )
 }

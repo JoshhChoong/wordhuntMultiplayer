@@ -35,9 +35,7 @@ export function WordChip({
       title={`+${scoreWord(word)} · show path`}
       aria-pressed={active}
       onMouseEnter={() => onHighlight?.(word)}
-      onMouseLeave={() => onHighlight?.(null)}
       onFocus={() => onHighlight?.(word)}
-      onBlur={() => onHighlight?.(null)}
       onClick={() => onHighlight?.(active ? null : word)}
     >
       {word}

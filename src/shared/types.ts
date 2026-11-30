@@ -24,6 +24,22 @@ export interface ChatMessage {
   at: number
 }
 
+/** Per-player words found on a single board/wave */
+export interface RoundPlayerWords {
+  playerId: string
+  name: string
+  words: string[]
+}
+
+/** Snapshot of one elimination wave for post-game round preview */
+export interface RoundRecap {
+  wave: number
+  board: string[][]
+  playerWords: RoundPlayerWords[]
+  missedWords: string[]
+  eliminatedPlayerId: string | null
+}
+
 export interface RoomState {
   code: string
   hostId: string
@@ -42,6 +58,8 @@ export interface RoomState {
   winnerId: string | null
   /** Accumulated missed words across boards for final recap */
   missedWordsRecap: string[]
+  /** Per-wave board + word summaries (revealed when finished) */
+  roundHistory: RoundRecap[]
   /** Recent lobby chat (also kept during match for continuity) */
   chat: ChatMessage[]
 }

@@ -5,6 +5,7 @@ import {
   pickEliminationVictim,
   shouldRefreshBoard,
 } from '../src/shared/elimination'
+import { buildRoundRecap, pushRoundRecap } from '../src/shared/roundHistory'
 import {
   generateValidBoard,
   getDictionaryTrie,
@@ -138,6 +139,7 @@ export class WordHuntRoom extends Server<Env> {
     if (this.state.players.length > 0 || this.state.phase !== 'lobby') {
       this.state.code = code
       if (!Array.isArray(this.state.chat)) this.state.chat = []
+      if (!Array.isArray(this.state.roundHistory)) this.state.roundHistory = []
       if (typeof this.state.isPrivate !== 'boolean') this.state.isPrivate = false
       return
     }
@@ -159,8 +161,23 @@ export class WordHuntRoom extends Server<Env> {
       isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
+      roundHistory: [],
       chat: [],
     }
+  }
+
+  private archiveCurrentRound(eliminatedPlayerId: string | null = null) {
+    if (!this.state.board) return
+    if (!Array.isArray(this.state.roundHistory)) this.state.roundHistory = []
+    const recap = buildRoundRecap({
+      wave: this.state.wave,
+      board: this.state.board,
+      allPossibleWords: this.state.allPossibleWords,
+      players: this.state.players,
+      wordsByPlayerId: this.currentBoardFound,
+      eliminatedPlayerId,
+    })
+    this.state.roundHistory = pushRoundRecap(this.state.roundHistory, recap)
   }
 
   private transferHostIfNeeded(departedId: string) {
@@ -477,6 +494,7 @@ export class WordHuntRoom extends Server<Env> {
     this.state.wave = 0
     this.state.winnerId = null
     this.state.missedWordsRecap = []
+    this.state.roundHistory = []
     for (const p of this.state.players) {
       p.score = 0
       p.wordsFound = []
@@ -576,6 +594,7 @@ export class WordHuntRoom extends Server<Env> {
       return
     }
 
+    this.archiveCurrentRound(victim.id)
     this.broadcastState()
     this.beginWave(this.state.wave + 1, false)
   }
@@ -591,6 +610,7 @@ export class WordHuntRoom extends Server<Env> {
 
   private finishMatch(winnerId: string | null) {
     this.clearTimers()
+    this.archiveCurrentRound(null)
     this.state.phase = 'finished'
     this.state.winnerId = winnerId
 
@@ -797,6 +817,7 @@ export class WordHuntRoom extends Server<Env> {
         ...this.state,
         allPossibleWords: [],
         missedWordsRecap: [],
+        roundHistory: [],
         chat,
         players: this.state.players.map((p) => {
           // Own words stay visible to you; opponents only keep counts (no text)

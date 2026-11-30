@@ -265,7 +265,7 @@ export function Home() {
                   ref={(el) => {
                     inputsRef.current[i] = el
                   }}
-                  className="h-14 w-12 rounded-xl border border-ink/15 bg-white/80 text-center font-display text-2xl uppercase text-ink outline-none ring-ember/40 focus:ring-2 sm:h-14 sm:w-14"
+                  className="h-14 w-12 rounded-xl border border-ink/15 bg-white/80 text-center font-code text-2xl uppercase text-ink outline-none ring-ember/40 focus:ring-2 sm:h-14 sm:w-14"
                   value={d}
                   maxLength={1}
                   inputMode="text"
@@ -339,7 +339,7 @@ export function Home() {
                         className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg bg-white/80 px-3 py-2 text-left ring-1 ring-ink/10 hover:ring-ember/40"
                       >
                         <span className="min-w-0">
-                          <span className="block font-display text-lg tracking-widest text-ink">
+                          <span className="block font-code text-lg uppercase text-ink">
                             {lobby.code}
                           </span>
                           <span className="block truncate text-xs text-ink/50">

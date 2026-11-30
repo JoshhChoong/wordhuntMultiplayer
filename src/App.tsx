@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react'
 import { Home } from './components/Home'
 import { Lobby } from './components/Lobby'
 import { Board } from './components/Board'
@@ -34,7 +35,10 @@ function MatchView() {
 export default function App() {
   const screen = useGameStore((s) => s.screen)
 
-  if (screen === 'home') return <Home />
-  if (screen === 'lobby') return <Lobby />
-  return <MatchView />
+  return (
+    <>
+      {screen === 'home' ? <Home /> : screen === 'lobby' ? <Lobby /> : <MatchView />}
+      <Analytics />
+    </>
+  )
 }

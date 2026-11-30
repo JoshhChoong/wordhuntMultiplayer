@@ -3,6 +3,7 @@
 @theme {
   --font-display: "Fraunces", "Georgia", serif;
   --font-sans: "Nunito Sans", "Segoe UI", sans-serif;
+  --font-code: "Chakra Petch", "Consolas", "ui-monospace", monospace;
 
   --color-cream: #f3efe6;
   --color-ink: #1c2a24;
@@ -53,6 +54,14 @@
     font-optical-sizing: auto;
   }
 
+  /* Blocky, high-legibility room codes */
+  .font-code {
+    font-family: var(--font-code);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.18em;
+  }
+
   /* Keep form controls ≥16px to avoid iOS focus zoom */
   input,
   select,
@@ -95,6 +104,29 @@
 
 .score-pop-bubble {
   animation: score-pop-rise 1.5s ease-out forwards;
+}
+
+@keyframes invite-copied-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -2px);
+  }
+}
+
+.invite-copied-pop {
+  animation: invite-copied-pop 1.5s ease-out forwards;
 }
 
 /* Opacity-only — no scale, so the board never looks like it shifts under the toast */

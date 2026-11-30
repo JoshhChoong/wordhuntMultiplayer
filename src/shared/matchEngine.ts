@@ -3,6 +3,7 @@ import {
   pickEliminationVictim,
   shouldRefreshBoard,
 } from './elimination'
+import { buildRoundRecap, pushRoundRecap } from './roundHistory'
 import { scoreWord, validatePath } from './trie'
 import {
   MAX_PLAYERS,
@@ -44,8 +45,22 @@ export class MatchEngine {
       isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
+      roundHistory: [],
       chat: [],
     }
+  }
+
+  private archiveCurrentRound(eliminatedPlayerId: string | null = null) {
+    if (!this.state.board) return
+    const recap = buildRoundRecap({
+      wave: this.state.wave,
+      board: this.state.board,
+      allPossibleWords: this.state.allPossibleWords,
+      players: this.state.players,
+      wordsByPlayerId: this.currentBoardFound,
+      eliminatedPlayerId,
+    })
+    this.state.roundHistory = pushRoundRecap(this.state.roundHistory, recap)
   }
 
   join(id: string, name: string): string | null {
@@ -92,6 +107,7 @@ export class MatchEngine {
     }
     this.state.winnerId = null
     this.state.missedWordsRecap = []
+    this.state.roundHistory = []
     this.applyBoard(board, allPossibleWords)
     this.state.phase = 'playing'
     this.state.wave = 1
@@ -185,6 +201,7 @@ export class MatchEngine {
       return victim
     }
 
+    this.archiveCurrentRound(victim.id)
     const nextWave = this.state.wave + 1
     const refresh = shouldRefreshBoard(nextWave, false)
     this.state.wave = nextWave
@@ -259,6 +276,7 @@ export class MatchEngine {
       isPrivate,
       winnerId: null,
       missedWordsRecap: [],
+      roundHistory: [],
       chat,
     }
     this.currentBoardFound.clear()
@@ -266,6 +284,7 @@ export class MatchEngine {
   }
 
   private finish(winnerId: string | null) {
+    this.archiveCurrentRound(null)
     this.state.phase = 'finished'
     this.state.winnerId = winnerId
     if (this.state.allPossibleWords.length) {
