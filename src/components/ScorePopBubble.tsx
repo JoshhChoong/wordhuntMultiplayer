@@ -12,18 +12,15 @@ export function ScorePopBubble({
   const style = scorePopColorCss(pop.wordLen)
   return (
     <span
-      className={`score-pop-bubble pointer-events-none inline-flex items-center gap-1 rounded-full font-bold shadow-md ${
+      className={`score-pop-bubble pointer-events-none inline-flex items-center rounded-full font-bold tabular-nums shadow-md ${
         prominent
           ? 'px-2.5 py-1 text-xs sm:text-sm'
           : 'px-1.5 py-0.5 text-[10px] sm:text-[11px]'
       }`}
       style={style}
-      aria-label={`Plus ${pop.points} for ${pop.word}`}
+      aria-label={`Plus ${pop.points}`}
     >
-      <span className="uppercase tracking-wide opacity-95">
-        {pop.word}
-      </span>
-      <span className="tabular-nums">+{pop.points}</span>
+      +{pop.points}
     </span>
   )
 }

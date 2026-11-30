@@ -73,7 +73,8 @@ export type ServerMessage =
   | {
       type: 'SCORE_POP'
       playerId: string
-      word: string
+      /** Omitted live so opponents don't see the word mid-match */
+      word?: string
       points: number
       wordLen: number
     }
@@ -87,7 +88,7 @@ export const LOBBY_IDLE_MS = 5 * 60_000
 export interface ScorePop {
   id: string
   playerId: string
-  word: string
+  word?: string
   points: number
   wordLen: number
   at: number

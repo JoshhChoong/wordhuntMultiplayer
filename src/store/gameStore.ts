@@ -90,7 +90,7 @@ interface GameStore {
   joinLobby: (code: string) => void
   connectToRoom: (code: string, intent?: 'create' | 'join') => void
   disconnect: () => void
-  send: (msg: ClientMessage) => void
+  send: (msg: ClientMessage) => boolean
   startMatch: () => void
   submitWord: (word: string, path: TileCoord[]) => void
   playAgain: () => void
@@ -332,7 +332,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
       } else if (msg.type === 'CHAT') {
         const existing = get().chat
         if (existing.some((m) => m.id === msg.message.id)) return
-        const nextChat = [...existing, msg.message].slice(-80)
+        // Replace optimistic local echo with the server message
+        const withoutOptimistic = existing.filter(
+          (m) =>
+            !(
+              m.id.startsWith('local-') &&
+              m.text === msg.message.text &&
+              (m.playerId === msg.message.playerId ||
+                m.playerId === get().yourId)
+            ),
+        )
+        const nextChat = [...withoutOptimistic, msg.message].slice(-80)
         const room = get().state
         set({
           chat: nextChat,
@@ -449,19 +459,52 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   send: (msg) => {
-    get().socket?.send(JSON.stringify(msg))
+    const socket = get().socket
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false
+    socket.send(JSON.stringify(msg))
+    return true
   },
 
-  startMatch: () => get().send({ type: 'START_MATCH' }),
-  submitWord: (word, path) => get().send({ type: 'SUBMIT_WORD', word, path }),
-  playAgain: () => get().send({ type: 'PLAY_AGAIN' }),
-  setBoardRefresh: (every) =>
-    get().send({ type: 'SET_BOARD_REFRESH', every }),
+  startMatch: () => {
+    get().send({ type: 'START_MATCH' })
+  },
+  submitWord: (word, path) => {
+    get().send({ type: 'SUBMIT_WORD', word, path })
+  },
+  playAgain: () => {
+    get().send({ type: 'PLAY_AGAIN' })
+  },
+  setBoardRefresh: (every) => {
+    get().send({ type: 'SET_BOARD_REFRESH', every })
+  },
 
   sendChat: (text) => {
-    const cleaned = text.trim()
+    const cleaned = text.replace(/\s+/g, ' ').trim().slice(0, 160)
     if (!cleaned) return
-    get().send({ type: 'CHAT', text: cleaned })
+    const socket = get().socket
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      set({ error: "Not connected — can't send chat" })
+      return
+    }
+    const yourId = get().yourId ?? 'local'
+    const name = get().displayName.trim() || 'You'
+    const optimistic: ChatMessage = {
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      playerId: yourId,
+      name,
+      text: cleaned,
+      at: Date.now(),
+    }
+    const nextChat = [...get().chat, optimistic].slice(-80)
+    const room = get().state
+    set({
+      chat: nextChat,
+      state: room ? { ...room, chat: nextChat } : room,
+      error: null,
+    })
+    socket.send(
+      JSON.stringify({ type: 'CHAT', text: cleaned } satisfies ClientMessage),
+    )
   },
 
   copyInviteLink: async () => {

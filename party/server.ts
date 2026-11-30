@@ -48,6 +48,7 @@ export class WordHuntRoom extends Server<Env> {
     // Never clobber an already-populated in-memory lobby on re-entry
     if (this.state.players.length > 0 || this.state.phase !== 'lobby') {
       this.state.code = code
+      if (!Array.isArray(this.state.chat)) this.state.chat = []
       return
     }
     this.state = this.emptyLobby(code)
@@ -153,7 +154,7 @@ export class WordHuntRoom extends Server<Env> {
     this.ensureBooted()
     this.send(conn, {
       type: 'STATE_UPDATE',
-      state: this.publicState(),
+      state: this.publicState(conn.id),
       yourId: conn.id,
     })
   }
@@ -188,41 +189,63 @@ export class WordHuntRoom extends Server<Env> {
   // PartyServer swaps arg order vs PartyKit: (connection, message)
   async onMessage(sender: Connection, message: string | ArrayBuffer) {
     this.ensureBooted()
-    const text = typeof message === 'string' ? message : new TextDecoder().decode(message)
+    // PartyServer may pass (connection, data) — tolerate swapped args
+    let conn = sender
+    let raw: string | ArrayBuffer = message
+    if (typeof sender === 'string' || sender instanceof ArrayBuffer) {
+      raw = sender as string | ArrayBuffer
+      conn = message as unknown as Connection
+    }
+    const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw)
     let msg: ClientMessage
     try {
       msg = JSON.parse(text) as ClientMessage
     } catch {
-      this.send(sender, { type: 'ERROR', message: 'Invalid message' })
+      this.send(conn, { type: 'ERROR', message: 'Invalid message' })
       return
     }
 
-    switch (msg.type) {
-      case 'JOIN':
-        this.handleJoin(sender, msg.name, msg.intent ?? 'join')
-        break
-      case 'START_MATCH':
-        this.handleStart(sender)
-        break
-      case 'SUBMIT_WORD':
-        this.handleSubmit(sender, msg.word, msg.path)
-        break
-      case 'PLAY_AGAIN':
-        this.handlePlayAgain(sender)
-        break
-      case 'SET_BOARD_REFRESH':
-        this.handleSetRefresh(sender, msg.every)
-        break
-      case 'CHAT':
-        this.handleChat(sender, msg.text)
-        break
+    try {
+      switch (msg.type) {
+        case 'JOIN':
+          this.handleJoin(conn, msg.name, msg.intent ?? 'join')
+          break
+        case 'START_MATCH':
+          this.handleStart(conn)
+          break
+        case 'SUBMIT_WORD':
+          this.handleSubmit(conn, msg.word, msg.path)
+          break
+        case 'PLAY_AGAIN':
+          this.handlePlayAgain(conn)
+          break
+        case 'SET_BOARD_REFRESH':
+          this.handleSetRefresh(conn, msg.every)
+          break
+        case 'CHAT':
+          this.handleChat(conn, msg.text)
+          break
+      }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Handler failed'
+      this.send(conn, { type: 'ERROR', message: detail })
     }
   }
 
   private handleChat(conn: Connection, text: string) {
+    if (!Array.isArray(this.state.chat)) this.state.chat = []
     const player = this.state.players.find((p) => p.id === conn.id)
-    if (!player) return
-    const cleaned = text.replace(/\s+/g, ' ').trim().slice(0, 160)
+    if (!player) {
+      this.send(conn, {
+        type: 'ERROR',
+        message: 'Join the lobby before chatting',
+      })
+      return
+    }
+    const cleaned = String(text ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160)
     if (!cleaned) return
 
     const message = {
@@ -234,12 +257,8 @@ export class WordHuntRoom extends Server<Env> {
     }
     this.state.chat = [...this.state.chat, message].slice(-80)
     this.touchActivity()
-    const payload = JSON.stringify({
-      type: 'CHAT',
-      message,
-    } satisfies ServerMessage)
     for (const c of [...this.getConnections()]) {
-      c.send(payload)
+      this.send(c, { type: 'CHAT', message })
     }
   }
 
@@ -538,7 +557,6 @@ export class WordHuntRoom extends Server<Env> {
     const pop = JSON.stringify({
       type: 'SCORE_POP',
       playerId: player.id,
-      word: normalized,
       points,
       wordLen: normalized.length,
     } satisfies ServerMessage)
@@ -583,26 +601,38 @@ export class WordHuntRoom extends Server<Env> {
     this.broadcastState()
   }
 
-  private publicState(): RoomState {
+  /** Hide opponents' words mid-match; full lists only at finished / lobby. */
+  private publicState(viewerId?: string): RoomState {
+    const chat = this.state.chat ?? []
     if (this.state.phase === 'playing' || this.state.phase === 'countdown') {
       return {
         ...this.state,
         allPossibleWords: [],
         missedWordsRecap: [],
-        chat: this.state.chat ?? [],
+        chat,
+        players: this.state.players.map((p) => {
+          // Own words stay visible to you; opponents only keep counts (no text)
+          if (viewerId && p.id === viewerId) return p
+          return {
+            ...p,
+            wordsFound: p.wordsFound.map(() => ''),
+            longestWord: p.longestWord
+              ? '·'.repeat(p.longestWord.length)
+              : '',
+          }
+        }),
       }
     }
-    return { ...this.state, chat: this.state.chat ?? [] }
+    return { ...this.state, chat }
   }
 
   private broadcastState() {
-    const state = this.publicState()
     // Snapshot connections — DO iterators can be sensitive during join/leave
     const conns = [...this.getConnections()]
     for (const conn of conns) {
       this.send(conn, {
         type: 'STATE_UPDATE',
-        state,
+        state: this.publicState(conn.id),
         yourId: conn.id,
       })
     }

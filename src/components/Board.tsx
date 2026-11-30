@@ -265,10 +265,43 @@ export function Board() {
       )}
 
       <div
-        className="mb-2 min-h-8 text-center font-display text-xl uppercase tracking-wide text-ink sm:text-2xl"
+        className="mb-2 flex min-h-14 items-center justify-center sm:min-h-16"
         aria-live="polite"
       >
-        {currentWord || '\u00a0'}
+        {feedback ? (
+          <div
+            className="word-result-toast pointer-events-none w-full"
+            role="status"
+            aria-live="assertive"
+          >
+            {feedback.ok ? (
+              <div
+                className="mx-auto flex w-full max-w-full items-center justify-center gap-3 rounded-xl px-4 py-2 sm:gap-4 sm:py-2.5"
+                style={feedbackStyle ?? undefined}
+              >
+                <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
+                  {feedback.word}
+                </span>
+                <span className="font-display text-2xl font-bold tabular-nums sm:text-3xl">
+                  +{feedback.points ?? 0}
+                </span>
+              </div>
+            ) : (
+              <div className="mx-auto flex w-full max-w-full flex-col items-center justify-center rounded-xl bg-danger px-4 py-2 text-white sm:py-2.5">
+                <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
+                  {feedback.word}
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-wider opacity-95 sm:text-sm">
+                  {feedback.reason ?? 'Invalid'}
+                </span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-center font-display text-xl uppercase tracking-wide text-ink sm:text-2xl">
+            {currentWord || '\u00a0'}
+          </p>
+        )}
       </div>
 
       <div
@@ -285,36 +318,6 @@ export function Board() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        {feedback && (
-          <div
-            className="word-result-toast pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center px-3"
-            role="status"
-            aria-live="assertive"
-          >
-            {feedback.ok ? (
-              <div
-                className="flex max-w-full flex-col items-center gap-1 rounded-2xl px-5 py-3 shadow-xl ring-2 ring-white/40 sm:px-6 sm:py-4"
-                style={feedbackStyle ?? undefined}
-              >
-                <span className="font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl">
-                  {feedback.word}
-                </span>
-                <span className="font-display text-3xl font-bold tabular-nums sm:text-4xl">
-                  +{feedback.points ?? 0}
-                </span>
-              </div>
-            ) : (
-              <div className="flex max-w-full flex-col items-center gap-1 rounded-2xl bg-danger px-5 py-3 text-white shadow-xl ring-2 ring-white/30 sm:px-6 sm:py-4">
-                <span className="font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl">
-                  {feedback.word}
-                </span>
-                <span className="text-sm font-semibold uppercase tracking-wider opacity-95 sm:text-base">
-                  {feedback.reason ?? 'Invalid'}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
         <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
           {board.flatMap((row, r) =>
             row.map((letter, c) => {
