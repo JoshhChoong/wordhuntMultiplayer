@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useGameStore } from '../store/gameStore'
+
+export function LobbyChat() {
+  const chat = useGameStore((s) => s.state?.chat ?? [])
+  const yourId = useGameStore((s) => s.yourId)
+  const sendChat = useGameStore((s) => s.sendChat)
+  const [text, setText] = useState('')
+  const bottomRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [chat.length])
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    const trimmed = text.trim()
+    if (!trimmed) return
+    sendChat(trimmed)
+    setText('')
+  }
+
+  return (
+    <section className="flex min-h-[12rem] flex-col rounded-xl border border-ink/10 bg-white/60">
+      <div className="border-b border-ink/10 px-3 py-2">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-ink/50">
+          Lobby chat
+        </h2>
+      </div>
+      <div className="flex max-h-48 min-h-[8rem] flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-2">
+        {chat.length === 0 ? (
+          <p className="text-xs text-ink/40">Say hi while you wait…</p>
+        ) : (
+          chat.map((m) => (
+            <div key={m.id} className="text-sm leading-snug">
+              <span
+                className={`font-semibold ${
+                  m.playerId === yourId ? 'text-ember' : 'text-ink'
+                }`}
+              >
+                {m.name}
+                {m.playerId === yourId ? ' (you)' : ''}
+              </span>
+              <span className="text-ink/70">: {m.text}</span>
+            </div>
+          ))
+        )}
+        <div ref={bottomRef} />
+      </div>
+      <form
+        onSubmit={onSubmit}
+        className="flex gap-2 border-t border-ink/10 p-2"
+      >
+        <input
+          className="min-h-11 flex-1 rounded-lg border border-ink/15 bg-white px-3 text-base text-ink outline-none ring-ember/40 focus:ring-2"
+          value={text}
+          maxLength={160}
+          placeholder="Type a message…"
+          enterKeyHint="send"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button
+          type="submit"
+          disabled={!text.trim()}
+          className="min-h-11 shrink-0 rounded-lg bg-ink px-3 text-sm font-semibold text-cream disabled:opacity-40"
+        >
+          Send
+        </button>
+      </form>
+    </section>
+  )
+}

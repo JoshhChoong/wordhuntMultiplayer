@@ -184,7 +184,11 @@ export function EliminationHud() {
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   {pops.slice(-2).map((pop) => (
-                    <ScorePopBubble key={pop.id} pop={pop} />
+                    <ScorePopBubble
+                      key={pop.id}
+                      pop={pop}
+                      prominent={p.id === yourId}
+                    />
                   ))}
                 </span>
               </span>

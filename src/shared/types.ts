@@ -16,6 +16,14 @@ export interface PlayerState {
   eliminatedAtWave?: number
 }
 
+export interface ChatMessage {
+  id: string
+  playerId: string
+  name: string
+  text: string
+  at: number
+}
+
 export interface RoomState {
   code: string
   hostId: string
@@ -34,6 +42,8 @@ export interface RoomState {
   winnerId: string | null
   /** Accumulated missed words across boards for final recap */
   missedWordsRecap: string[]
+  /** Recent lobby chat (also kept during match for continuity) */
+  chat: ChatMessage[]
 }
 
 /** Client → Server */
@@ -43,6 +53,7 @@ export type ClientMessage =
   | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
   | { type: 'PLAY_AGAIN' }
   | { type: 'SET_BOARD_REFRESH'; every: number }
+  | { type: 'CHAT'; text: string }
 
 /** Server → Client */
 export type ServerMessage =
@@ -61,7 +72,12 @@ export type ServerMessage =
       points: number
       wordLen: number
     }
+  | { type: 'CHAT'; message: ChatMessage }
+  | { type: 'ROOM_CLOSED'; reason: string }
   | { type: 'ERROR'; message: string }
+
+/** Close idle lobbies / post-match rooms after this much inactivity */
+export const LOBBY_IDLE_MS = 5 * 60_000
 
 export interface ScorePop {
   id: string

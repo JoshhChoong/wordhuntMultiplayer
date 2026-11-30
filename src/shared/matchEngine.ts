@@ -38,6 +38,7 @@ export class MatchEngine {
       boardRefreshEvery: 2,
       winnerId: null,
       missedWordsRecap: [],
+      chat: [],
     }
   }
 
@@ -201,6 +202,14 @@ export class MatchEngine {
       }
       return
     }
+    if (this.state.hostId === playerId) {
+      this.state.hostId =
+        this.state.players.find(
+          (p) => p.id !== playerId && p.status === 'active',
+        )?.id ??
+        this.state.players.find((p) => p.id !== playerId)?.id ??
+        ''
+    }
     if (player.status === 'active') {
       player.status = 'eliminated'
       player.eliminatedAtWave = this.state.wave
@@ -216,6 +225,7 @@ export class MatchEngine {
     )
     const refresh = this.state.boardRefreshEvery
     const code = this.state.code
+    const chat = this.state.chat ?? []
     this.state = {
       code,
       hostId,
@@ -230,6 +240,7 @@ export class MatchEngine {
       boardRefreshEvery: refresh,
       winnerId: null,
       missedWordsRecap: [],
+      chat,
     }
     this.currentBoardFound.clear()
     return null

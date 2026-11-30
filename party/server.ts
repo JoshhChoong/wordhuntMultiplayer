@@ -17,7 +17,12 @@ import type {
   ServerMessage,
   TileCoord,
 } from '../src/shared/types'
-import { COUNTDOWN_MS, WAVE_DURATION_MS } from '../src/shared/types'
+import { shouldCloseIdleLobby } from '../src/shared/idleLobby'
+import {
+  COUNTDOWN_MS,
+  LOBBY_IDLE_MS,
+  WAVE_DURATION_MS,
+} from '../src/shared/types'
 
 export type Env = {
   Main: DurableObjectNamespace<WordHuntRoom>
@@ -27,6 +32,8 @@ export class WordHuntRoom extends Server<Env> {
   private state: RoomState = this.emptyLobby('WAIT')
   private waveTimer: ReturnType<typeof setTimeout> | null = null
   private countdownTimer: ReturnType<typeof setTimeout> | null = null
+  private idleTimer: ReturnType<typeof setTimeout> | null = null
+  private lastActivityAt = Date.now()
   private currentBoardFound = new Map<string, Set<string>>()
   private booted = false
 
@@ -61,7 +68,85 @@ export class WordHuntRoom extends Server<Env> {
       boardRefreshEvery: 2,
       winnerId: null,
       missedWordsRecap: [],
+      chat: [],
     }
+  }
+
+  private transferHostIfNeeded(departedId: string) {
+    if (this.state.hostId !== departedId) return
+    const live = new Set([...this.getConnections()].map((c) => c.id))
+    const next = this.state.players.find(
+      (p) => p.id !== departedId && live.has(p.id),
+    )
+    this.state.hostId = next?.id ?? ''
+  }
+
+  /** Lobby / finished rooms die after LOBBY_IDLE_MS with no player activity. */
+  private touchActivity() {
+    this.lastActivityAt = Date.now()
+    this.scheduleIdleCheck()
+  }
+
+  private clearIdleTimer() {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer)
+      this.idleTimer = null
+    }
+  }
+
+  private scheduleIdleCheck() {
+    this.clearIdleTimer()
+    if (
+      this.state.phase === 'playing' ||
+      this.state.phase === 'countdown'
+    ) {
+      return
+    }
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null
+      this.closeForInactivity()
+    }, LOBBY_IDLE_MS)
+  }
+
+  private closeForInactivity() {
+    if (
+      this.state.phase === 'playing' ||
+      this.state.phase === 'countdown'
+    ) {
+      return
+    }
+    if (
+      !shouldCloseIdleLobby(
+        this.state.phase,
+        this.lastActivityAt,
+        Date.now(),
+      )
+    ) {
+      this.scheduleIdleCheck()
+      return
+    }
+
+    const reason = 'Lobby closed — no activity for 5 minutes'
+    const payload = JSON.stringify({
+      type: 'ROOM_CLOSED',
+      reason,
+    } satisfies ServerMessage)
+    for (const c of [...this.getConnections()]) {
+      try {
+        c.send(payload)
+      } catch {
+        /* ignore */
+      }
+      try {
+        c.close(1000, 'idle')
+      } catch {
+        /* ignore */
+      }
+    }
+    this.clearTimers()
+    this.clearIdleTimer()
+    this.currentBoardFound.clear()
+    this.state = this.emptyLobby(this.state.code)
   }
 
   onConnect(conn: Connection) {
@@ -81,10 +166,13 @@ export class WordHuntRoom extends Server<Env> {
 
     if (this.state.phase === 'lobby') {
       this.state.players.splice(idx, 1)
-      if (this.state.hostId === id) {
+      this.transferHostIfNeeded(id)
+      // If host left and nobody else is left, hostId is already ''
+      if (!this.state.hostId && this.state.players.length > 0) {
         this.state.hostId = this.state.players[0]?.id ?? ''
       }
       this.broadcastState()
+      this.touchActivity()
       return
     }
 
@@ -92,8 +180,9 @@ export class WordHuntRoom extends Server<Env> {
     if (player.status === 'active') {
       player.status = 'eliminated'
       player.eliminatedAtWave = this.state.wave
-      this.checkVictoryOrContinue()
     }
+    this.transferHostIfNeeded(id)
+    this.checkVictoryOrContinue()
   }
 
   // PartyServer swaps arg order vs PartyKit: (connection, message)
@@ -124,6 +213,33 @@ export class WordHuntRoom extends Server<Env> {
       case 'SET_BOARD_REFRESH':
         this.handleSetRefresh(sender, msg.every)
         break
+      case 'CHAT':
+        this.handleChat(sender, msg.text)
+        break
+    }
+  }
+
+  private handleChat(conn: Connection, text: string) {
+    const player = this.state.players.find((p) => p.id === conn.id)
+    if (!player) return
+    const cleaned = text.replace(/\s+/g, ' ').trim().slice(0, 160)
+    if (!cleaned) return
+
+    const message = {
+      id: `${conn.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      playerId: conn.id,
+      name: player.name,
+      text: cleaned,
+      at: Date.now(),
+    }
+    this.state.chat = [...this.state.chat, message].slice(-80)
+    this.touchActivity()
+    const payload = JSON.stringify({
+      type: 'CHAT',
+      message,
+    } satisfies ServerMessage)
+    for (const c of [...this.getConnections()]) {
+      c.send(payload)
     }
   }
 
@@ -137,6 +253,7 @@ export class WordHuntRoom extends Server<Env> {
     const existing = this.state.players.find((p) => p.id === conn.id)
     if (existing) {
       existing.name = trimmed
+      this.touchActivity()
       this.broadcastState()
       return
     }
@@ -154,6 +271,7 @@ export class WordHuntRoom extends Server<Env> {
     }
     this.state.players.push(player)
     if (!this.state.hostId) this.state.hostId = conn.id
+    this.touchActivity()
     this.broadcastState()
   }
 
@@ -168,6 +286,8 @@ export class WordHuntRoom extends Server<Env> {
       return
     }
 
+    this.touchActivity()
+    this.clearIdleTimer()
     this.clearTimers()
     this.state.phase = 'countdown'
     this.state.countdownEndsAt = Date.now() + COUNTDOWN_MS
@@ -229,8 +349,17 @@ export class WordHuntRoom extends Server<Env> {
       !this.state.board
 
     if (shouldRefresh) {
-      const { board, words } = generateValidBoard()
-      this.applyFreshBoard(board, words)
+      const previous = this.state.board
+      let dealt = generateValidBoard()
+      // Avoid dealing an identical grid when refreshing mid-match
+      if (previous) {
+        const same = (a: string[][], b: string[][]) =>
+          a.every((row, r) => row.every((cell, c) => cell === b[r]?.[c]))
+        for (let attempt = 0; attempt < 8 && same(previous, dealt.board); attempt++) {
+          dealt = generateValidBoard()
+        }
+      }
+      this.applyFreshBoard(dealt.board, dealt.words)
     }
 
     this.state.waveEndsAt = Date.now() + WAVE_DURATION_MS
@@ -297,6 +426,7 @@ export class WordHuntRoom extends Server<Env> {
     this.state.missedWordsRecap.sort(
       (a, b) => b.length - a.length || a.localeCompare(b),
     )
+    this.touchActivity()
     this.broadcastState()
   }
 
@@ -416,11 +546,14 @@ export class WordHuntRoom extends Server<Env> {
       eliminatedAtWave: undefined,
     }))
     const refresh = this.state.boardRefreshEvery
+    const chat = this.state.chat ?? []
     this.state = this.emptyLobby(this.state.code)
     this.state.hostId = conn.id
     this.state.players = players
     this.state.boardRefreshEvery = refresh
+    this.state.chat = chat
     this.currentBoardFound.clear()
+    this.touchActivity()
     this.broadcastState()
   }
 
@@ -428,14 +561,20 @@ export class WordHuntRoom extends Server<Env> {
     if (conn.id !== this.state.hostId) return
     if (this.state.phase !== 'lobby') return
     this.state.boardRefreshEvery = Math.max(0, Math.min(10, Math.floor(every)))
+    this.touchActivity()
     this.broadcastState()
   }
 
   private publicState(): RoomState {
     if (this.state.phase === 'playing' || this.state.phase === 'countdown') {
-      return { ...this.state, allPossibleWords: [], missedWordsRecap: [] }
+      return {
+        ...this.state,
+        allPossibleWords: [],
+        missedWordsRecap: [],
+        chat: this.state.chat ?? [],
+      }
     }
-    return this.state
+    return { ...this.state, chat: this.state.chat ?? [] }
   }
 
   private broadcastState() {

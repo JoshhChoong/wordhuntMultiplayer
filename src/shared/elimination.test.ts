@@ -142,11 +142,17 @@ describe('shouldRefreshBoard', () => {
     expect(shouldRefreshBoard(5, 0, false)).toBe(false)
   })
 
-  it('refreshes every 2 waves (wave 3, 5, …)', () => {
+  it('refreshes every wave when every=1', () => {
+    expect(shouldRefreshBoard(1, 1, false)).toBe(false)
+    expect(shouldRefreshBoard(2, 1, false)).toBe(true)
+    expect(shouldRefreshBoard(3, 1, false)).toBe(true)
+  })
+
+  it('refreshes every 2 waves (wave 2, 4, …)', () => {
     expect(shouldRefreshBoard(1, 2, false)).toBe(false)
-    expect(shouldRefreshBoard(2, 2, false)).toBe(false)
-    expect(shouldRefreshBoard(3, 2, false)).toBe(true)
-    expect(shouldRefreshBoard(4, 2, false)).toBe(false)
-    expect(shouldRefreshBoard(5, 2, false)).toBe(true)
+    expect(shouldRefreshBoard(2, 2, false)).toBe(true)
+    expect(shouldRefreshBoard(3, 2, false)).toBe(false)
+    expect(shouldRefreshBoard(4, 2, false)).toBe(true)
+    expect(shouldRefreshBoard(5, 2, false)).toBe(false)
   })
 })

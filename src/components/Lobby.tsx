@@ -1,4 +1,5 @@
 import { useGameStore } from '../store/gameStore'
+import { LobbyChat } from './LobbyChat'
 
 export function Lobby() {
   const state = useGameStore((s) => s.state)
@@ -59,11 +60,13 @@ export function Lobby() {
     )
   }
 
-  const isHost = yourId === state.hostId
+  const host = state.players.find((p) => p.id === state.hostId)
+  const hasHost = Boolean(state.hostId && host)
+  const isHost = yourId === state.hostId && hasHost
   const canStart = isHost && state.players.length >= 2
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10">
       <div className="flex items-start justify-between gap-4">
         <button
           type="button"
@@ -82,6 +85,26 @@ export function Lobby() {
         </div>
       </div>
 
+      <div
+        className={`rounded-xl px-4 py-3 ${
+          hasHost ? 'bg-ember/15' : 'bg-danger/10'
+        }`}
+      >
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-ink/45">
+          Room host
+        </p>
+        {hasHost ? (
+          <p className="mt-1 font-display text-2xl text-ember">
+            {host!.name}
+            {host!.id === yourId ? ' · you' : ''}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm font-semibold text-danger">
+            No host detected
+          </p>
+        )}
+      </div>
+
       <button
         type="button"
         onClick={() => void copyInviteLink()}
@@ -98,14 +121,18 @@ export function Lobby() {
           {state.players.map((p) => (
             <li
               key={p.id}
-              className="flex min-h-12 items-center justify-between rounded-xl bg-white/60 px-4 py-3"
+              className={`flex min-h-12 items-center justify-between rounded-xl px-4 py-3 ${
+                p.id === state.hostId
+                  ? 'bg-ember/20 ring-1 ring-ember/30'
+                  : 'bg-white/60'
+              }`}
             >
               <span className="truncate font-medium text-ink">
                 {p.name}
                 {p.id === yourId ? ' (you)' : ''}
               </span>
               {p.id === state.hostId && (
-                <span className="ml-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-ember">
+                <span className="ml-2 shrink-0 rounded-md bg-ember px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                   Host
                 </span>
               )}
@@ -114,15 +141,17 @@ export function Lobby() {
         </ul>
       </section>
 
+      <LobbyChat />
+
       {isHost && (
         <label className="flex flex-col gap-2 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <span>Board refresh every N waves</span>
+          <span>New board every N waves</span>
           <select
             className="min-h-11 rounded-lg border border-ink/15 bg-white px-3 py-2 text-base text-ink"
             value={state.boardRefreshEvery}
             onChange={(e) => setBoardRefresh(Number(e.target.value))}
           >
-            <option value={0}>Off</option>
+            <option value={0}>Off (same board all match)</option>
             <option value={1}>Every wave</option>
             <option value={2}>Every 2 waves</option>
             <option value={3}>Every 3 waves</option>
@@ -136,11 +165,13 @@ export function Lobby() {
         onClick={startMatch}
         className="mt-auto min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-ink/20 disabled:shadow-none"
       >
-        {isHost
-          ? state.players.length < 2
-            ? 'Waiting for players…'
-            : 'Start Match'
-          : 'Waiting for host…'}
+        {!hasHost
+          ? 'No host detected'
+          : isHost
+            ? state.players.length < 2
+              ? 'Waiting for players…'
+              : 'Start Match'
+            : `Waiting for ${host?.name ?? 'host'}…`}
       </button>
 
       {error && (

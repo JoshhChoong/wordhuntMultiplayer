@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import PartySocket from 'partysocket'
 import type {
+  ChatMessage,
   ClientMessage,
   RoomState,
   ScorePop,
@@ -18,7 +19,7 @@ import {
 
 const NAME_KEY = 'wordhunt_display_name'
 const MUTE_KEY = 'wordhunt_muted'
-const POP_TTL_MS = 1600
+const POP_TTL_MS = 2200
 const CONNECT_TIMEOUT_MS = 10_000
 
 function loadName(): string {
@@ -75,6 +76,7 @@ interface GameStore {
     reason?: string
   } | null
   scorePops: ScorePop[]
+  chat: ChatMessage[]
   muted: boolean
   error: string | null
   partyHost: string | null
@@ -90,6 +92,7 @@ interface GameStore {
   submitWord: (word: string, path: TileCoord[]) => void
   playAgain: () => void
   setBoardRefresh: (every: number) => void
+  sendChat: (text: string) => void
   copyInviteLink: () => Promise<void>
   toggleMute: () => void
   clearError: () => void
@@ -135,6 +138,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   connecting: false,
   lastWordResult: null,
   scorePops: [],
+  chat: [],
   muted: loadMuted(),
   error: null,
   partyHost: null,
@@ -284,6 +288,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           state: next,
           yourId: msg.yourId,
           roomCode: next.code,
+          chat: next.chat ?? [],
           screen: next.phase === 'lobby' ? 'lobby' : 'match',
           error: null,
           connecting: false,
@@ -304,6 +309,36 @@ export const useGameStore = create<GameStore>((set, get) => ({
         }
         set({ scorePops: [...get().scorePops, pop] })
         window.setTimeout(() => get().pruneScorePops(), POP_TTL_MS + 50)
+      } else if (msg.type === 'CHAT') {
+        const existing = get().chat
+        if (existing.some((m) => m.id === msg.message.id)) return
+        const nextChat = [...existing, msg.message].slice(-80)
+        const room = get().state
+        set({
+          chat: nextChat,
+          state: room ? { ...room, chat: nextChat } : room,
+        })
+      } else if (msg.type === 'ROOM_CLOSED') {
+        clearConnectTimer()
+        clearRoomFromUrl()
+        try {
+          socket.close()
+        } catch {
+          /* ignore */
+        }
+        set({
+          error: msg.reason,
+          connecting: false,
+          connected: false,
+          screen: 'home',
+          socket: null,
+          state: null,
+          yourId: null,
+          roomCode: null,
+          scorePops: [],
+          chat: [],
+          lastWordResult: null,
+        })
       } else if (msg.type === 'ERROR') {
         const neverJoined = get().state === null
         set({ error: msg.message, connecting: false })
@@ -359,6 +394,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       state: null,
       lastWordResult: null,
       scorePops: [],
+      chat: [],
       error: null,
       connected: false,
       connecting: true,
@@ -390,6 +426,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   playAgain: () => get().send({ type: 'PLAY_AGAIN' }),
   setBoardRefresh: (every) =>
     get().send({ type: 'SET_BOARD_REFRESH', every }),
+
+  sendChat: (text) => {
+    const cleaned = text.trim()
+    if (!cleaned) return
+    get().send({ type: 'CHAT', text: cleaned })
+  },
 
   copyInviteLink: async () => {
     const code = get().roomCode

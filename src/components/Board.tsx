@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { useGameStore } from '../store/gameStore'
+import { scorePopColorCss } from '../shared/scorePopColor'
 import type { TileCoord } from '../shared/types'
 
 const GRID = 4
@@ -42,7 +43,14 @@ export function Board() {
   const pathRef = useRef<TileCoord[]>([])
   const [centers, setCenters] = useState<TileGeom[]>([])
   const centersRef = useRef<TileGeom[]>([])
-  const [feedback, setFeedback] = useState<'ok' | 'fail' | null>(null)
+  const [feedback, setFeedback] = useState<{
+    ok: boolean
+    word: string
+    points?: number
+    reason?: string
+  } | null>(null)
+  const [boardFlash, setBoardFlash] = useState(false)
+  const prevBoardKey = useRef<string | null>(null)
   const dragging = useRef(false)
   const activePointer = useRef<number | null>(null)
 
@@ -89,10 +97,31 @@ export function Board() {
 
   useEffect(() => {
     if (!lastWordResult) return
-    setFeedback(lastWordResult.ok ? 'ok' : 'fail')
-    const t = setTimeout(() => setFeedback(null), 350)
+    setFeedback({
+      ok: lastWordResult.ok,
+      word: lastWordResult.word,
+      points: lastWordResult.points,
+      reason: lastWordResult.reason,
+    })
+    const t = setTimeout(() => setFeedback(null), 1400)
     return () => clearTimeout(t)
   }, [lastWordResult])
+
+  useEffect(() => {
+    if (!board || !state) return
+    const key = `${state.wave}:${board.flat().join('')}`
+    const prev = prevBoardKey.current
+    prevBoardKey.current = key
+    if (!prev) return
+    const prevWave = Number(prev.split(':')[0])
+    const prevGrid = prev.slice(prev.indexOf(':') + 1)
+    const grid = board.flat().join('')
+    if (state.wave > prevWave && grid !== prevGrid) {
+      setBoardFlash(true)
+      const t = window.setTimeout(() => setBoardFlash(false), 1600)
+      return () => window.clearTimeout(t)
+    }
+  }, [board, state])
 
   const letterAt = (coord: TileCoord) => {
     if (!board) return ''
@@ -212,6 +241,11 @@ export function Board() {
     .filter(Boolean)
     .join(' ')
 
+  const feedbackStyle =
+    feedback?.ok && feedback.points != null
+      ? scorePopColorCss(feedback.word.length)
+      : null
+
   return (
     <div className="relative mx-auto w-full max-w-[min(100%,24rem,calc(100dvh-11.5rem))]">
       {isSpectator && (
@@ -220,14 +254,17 @@ export function Board() {
         </div>
       )}
 
+      {boardFlash && (
+        <div
+          className="mb-2 rounded-xl bg-ember px-3 py-2 text-center text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-ember/30"
+          role="status"
+        >
+          New board — wave {state?.wave}
+        </div>
+      )}
+
       <div
-        className={`mb-2 min-h-8 text-center font-display text-xl uppercase tracking-wide transition sm:text-2xl ${
-          feedback === 'ok'
-            ? 'text-forest'
-            : feedback === 'fail'
-              ? 'text-danger'
-              : 'text-ink'
-        }`}
+        className="mb-2 min-h-8 text-center font-display text-xl uppercase tracking-wide text-ink sm:text-2xl"
         aria-live="polite"
       >
         {currentWord || '\u00a0'}
@@ -247,6 +284,36 @@ export function Board() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
+        {feedback && (
+          <div
+            className="word-result-toast pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center px-3"
+            role="status"
+            aria-live="assertive"
+          >
+            {feedback.ok ? (
+              <div
+                className="flex max-w-full flex-col items-center gap-1 rounded-2xl px-5 py-3 shadow-xl ring-2 ring-white/40 sm:px-6 sm:py-4"
+                style={feedbackStyle ?? undefined}
+              >
+                <span className="font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl">
+                  {feedback.word}
+                </span>
+                <span className="font-display text-3xl font-bold tabular-nums sm:text-4xl">
+                  +{feedback.points ?? 0}
+                </span>
+              </div>
+            ) : (
+              <div className="flex max-w-full flex-col items-center gap-1 rounded-2xl bg-danger px-5 py-3 text-white shadow-xl ring-2 ring-white/30 sm:px-6 sm:py-4">
+                <span className="font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl">
+                  {feedback.word}
+                </span>
+                <span className="text-sm font-semibold uppercase tracking-wider opacity-95 sm:text-base">
+                  {feedback.reason ?? 'Invalid'}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
           {board.flatMap((row, r) =>
             row.map((letter, c) => {

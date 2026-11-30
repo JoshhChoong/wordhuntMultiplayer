@@ -99,3 +99,26 @@
 .score-pop-bubble {
   animation: score-pop-rise 1.5s ease-out forwards;
 }
+
+@keyframes word-result-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-58%) scale(0.96);
+  }
+}
+
+.word-result-toast {
+  animation: word-result-pop 1.35s ease-out forwards;
+}
