@@ -82,13 +82,28 @@ export function EliminationHud() {
   })
 
   const popsByPlayer = new Map<string, typeof scorePops>()
-  /** Latest 7+ letter pop id per player — drives a cyan flash everyone can see */
-  const bigWordFlashByPlayer = new Map<string, string>()
+  /** Latest 5/6/7+ pop flash per player — mint / forest / cyan (cyan wins ties) */
+  const wordFlashByPlayer = new Map<
+    string,
+    { id: string; tier: 'mint' | 'forest' | 'cyan' }
+  >()
+  const flashTier = (wordLen: number): 'mint' | 'forest' | 'cyan' | null => {
+    if (wordLen >= 7) return 'cyan'
+    if (wordLen === 6) return 'forest'
+    if (wordLen === 5) return 'mint'
+    return null
+  }
+  const tierRank = { mint: 1, forest: 2, cyan: 3 }
   for (const pop of scorePops) {
     const list = popsByPlayer.get(pop.playerId) ?? []
     list.push(pop)
     popsByPlayer.set(pop.playerId, list)
-    if (pop.wordLen >= 7) bigWordFlashByPlayer.set(pop.playerId, pop.id)
+    const tier = flashTier(pop.wordLen)
+    if (!tier) continue
+    const prev = wordFlashByPlayer.get(pop.playerId)
+    if (!prev || tierRank[tier] >= tierRank[prev.tier]) {
+      wordFlashByPlayer.set(pop.playerId, { id: pop.id, tier })
+    }
   }
 
   return (
@@ -167,14 +182,22 @@ export function EliminationHud() {
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
           const selfPulse = p.id === yourId ? youDangerPulse : null
-          const bigWordFlashId = bigWordFlashByPlayer.get(p.id)
+          const wordFlash = wordFlashByPlayer.get(p.id)
           const pops = popsByPlayer.get(p.id) ?? []
+          const flashClass =
+            wordFlash?.tier === 'cyan'
+              ? 'word-flash-cyan'
+              : wordFlash?.tier === 'forest'
+                ? 'word-flash-forest'
+                : wordFlash?.tier === 'mint'
+                  ? 'word-flash-mint'
+                  : null
           return (
             <li
-              key={bigWordFlashId ? `${p.id}-${bigWordFlashId}` : p.id}
+              key={wordFlash ? `${p.id}-${wordFlash.id}` : p.id}
               className={`relative flex h-9 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
-                bigWordFlashId
-                  ? 'big-word-flash'
+                flashClass
+                  ? flashClass
                   : selfPulse === 'urgent'
                     ? 'you-danger-pulse-urgent'
                     : selfPulse === 'warn'
