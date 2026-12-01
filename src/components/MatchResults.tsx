@@ -8,7 +8,6 @@ import { findWordPath } from '../shared/trie'
 import type { PlayerState, RoundRecap, RoomState } from '../shared/types'
 import { WordChip, sortWordsLongestFirst } from './WordChip'
 import { MiniBoard } from './MiniBoard'
-import { LobbyChat } from './LobbyChat'
 
 /** Keep only words that can actually be spelled on this board. */
 function wordsOnBoard(board: string[][], words: string[]): string[] {
@@ -182,19 +181,13 @@ export function MatchResults() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
       <div className="flex items-start justify-between gap-4">
-        <header className="min-w-0 text-left">
-          <p className="font-display text-4xl text-ember sm:text-5xl">Victory!</p>
-          <p className="mt-3 text-base text-ink sm:text-lg">
-            {winner ? (
-              <>
-                <span className="font-semibold">{winner.name}</span> takes the
-                crown
-              </>
-            ) : (
-              'No survivors'
-            )}
-          </p>
-        </header>
+        <button
+          type="button"
+          onClick={goHome}
+          className="min-h-11 min-w-11 -ml-2 rounded-lg px-2 text-sm text-ink/50 hover:text-ink"
+        >
+          ← Leave
+        </button>
         <div className="shrink-0 text-right">
           <p className="text-xs uppercase tracking-widest text-ink/45">
             Room code
@@ -205,22 +198,35 @@ export function MatchResults() {
         </div>
       </div>
 
-      <div
-        className={`rounded-xl px-4 py-3 ${
-          hasHost ? 'bg-ember/15' : 'bg-danger/10'
-        }`}
-      >
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-ink/45">
-          Room host
+      <header className="text-center">
+        <p className="font-display text-4xl text-ember sm:text-5xl">Victory!</p>
+        <p className="mt-3 text-base text-ink sm:text-lg">
+          {winner ? (
+            <>
+              <span className="font-semibold">{winner.name}</span> takes the crown
+            </>
+          ) : (
+            'No survivors'
+          )}
         </p>
-        {hasHost ? (
-          <p className="mt-1 font-display text-2xl text-ember">
-            {host!.name}
-            {host!.id === yourId ? ' · you' : ''}
+      </header>
+
+      <div className="flex flex-col gap-2">
+        {isHost ? (
+          <button
+            type="button"
+            onClick={playAgain}
+            className="min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25"
+          >
+            Return to lobby
+          </button>
+        ) : hasHost ? (
+          <p className="rounded-xl bg-ink/5 px-4 py-3 text-center text-sm text-ink/50">
+            Waiting for host to starta new game
           </p>
         ) : (
-          <p className="mt-1 text-sm font-semibold text-danger">
-            No host detected
+          <p className="rounded-xl bg-danger/10 px-4 py-3 text-center text-sm text-danger">
+            No host detected. Please leave and create a new lobby
           </p>
         )}
       </div>
@@ -395,34 +401,6 @@ export function MatchResults() {
         </div>
       )}
 
-      <LobbyChat />
-
-      <div className="mt-auto flex flex-col gap-3 pb-2">
-        {isHost ? (
-          <button
-            type="button"
-            onClick={playAgain}
-            className="min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25"
-          >
-            Play Again
-          </button>
-        ) : hasHost ? (
-          <p className="text-center text-sm text-ink/50">
-            Waiting for host to restart…
-          </p>
-        ) : (
-          <p className="text-center text-sm text-danger">
-            No host detected — leave and create a new lobby
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={goHome}
-          className="min-h-12 rounded-xl border border-ink/15 bg-white/60 px-4 py-3 text-sm font-semibold text-ink"
-        >
-          Back to Home
-        </button>
-      </div>
     </div>
   )
 }
