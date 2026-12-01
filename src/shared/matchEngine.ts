@@ -197,7 +197,7 @@ export class MatchEngine {
 
     const remaining = this.state.players.filter((p) => p.status === 'active')
     if (remaining.length <= 1) {
-      this.finish(remaining[0]?.id ?? null)
+      this.finish(remaining[0]?.id ?? null, victim.id)
       return victim
     }
 
@@ -283,8 +283,11 @@ export class MatchEngine {
     return null
   }
 
-  private finish(winnerId: string | null) {
-    this.archiveCurrentRound(null)
+  private finish(
+    winnerId: string | null,
+    eliminatedPlayerId: string | null = null,
+  ) {
+    this.archiveCurrentRound(eliminatedPlayerId)
     this.state.phase = 'finished'
     this.state.winnerId = winnerId
     if (this.state.allPossibleWords.length) {

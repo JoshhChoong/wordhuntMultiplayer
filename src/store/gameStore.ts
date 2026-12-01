@@ -59,6 +59,12 @@ function setRoomInUrl(code: string) {
   window.history.replaceState({}, '', url.toString())
 }
 
+/** Client-side board snapshots collected during a match for the end-screen recap. */
+export interface BoardSnapshot {
+  wave: number
+  board: string[][]
+}
+
 interface GameStore {
   displayName: string
   setDisplayName: (name: string) => void
@@ -67,6 +73,8 @@ interface GameStore {
   roomCode: string | null
   yourId: string | null
   state: RoomState | null
+  /** Boards seen this match (wave → grid), used when server roundHistory is thin */
+  boardSnapshots: BoardSnapshot[]
   connected: boolean
   connecting: boolean
   lastWordResult: {
@@ -140,6 +148,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   roomCode: null,
   yourId: null,
   state: null,
+  boardSnapshots: [],
   connected: false,
   connecting: false,
   lastWordResult: null,
@@ -162,6 +171,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       connected: false,
       connecting: false,
       state: null,
+      boardSnapshots: [],
       yourId: null,
       error: null,
       scorePops: [],
@@ -307,8 +317,26 @@ export const useGameStore = create<GameStore>((set, get) => ({
           playVictory()
         }
 
+        let boardSnapshots = get().boardSnapshots
+        if (next.phase === 'lobby' || next.phase === 'countdown') {
+          boardSnapshots = []
+        } else if (next.board && (next.phase === 'playing' || next.phase === 'finished')) {
+          const wave = Math.max(1, next.wave)
+          const already = boardSnapshots.some((s) => s.wave === wave)
+          if (!already) {
+            boardSnapshots = [
+              ...boardSnapshots,
+              {
+                wave,
+                board: next.board.map((row) => [...row]),
+              },
+            ]
+          }
+        }
+
         set({
           state: next,
+          boardSnapshots,
           yourId: msg.yourId,
           roomCode: next.code,
           chat: next.chat ?? [],
@@ -378,6 +406,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           screen: 'home',
           socket: null,
           state: null,
+          boardSnapshots: [],
           yourId: null,
           roomCode: null,
           scorePops: [],
@@ -399,6 +428,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           screen: 'home',
           socket: null,
           state: null,
+          boardSnapshots: [],
           yourId: null,
           roomCode: null,
           scorePops: [],
@@ -427,6 +457,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             roomCode: null,
             yourId: null,
             state: null,
+            boardSnapshots: [],
             chat: [],
           })
         }
@@ -451,6 +482,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           screen: 'home',
           socket: null,
           state: null,
+          boardSnapshots: [],
           yourId: null,
           roomCode: null,
           scorePops: [],
@@ -491,6 +523,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       joinIntent: intent,
       screen: 'lobby',
       state: null,
+      boardSnapshots: [],
       lastWordResult: null,
       scorePops: [],
       chat: [],
@@ -509,6 +542,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       connected: false,
       connecting: false,
       state: null,
+      boardSnapshots: [],
       roomCode: null,
       yourId: null,
       screen: 'home',

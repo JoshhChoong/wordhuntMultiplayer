@@ -20,6 +20,7 @@ export function buildRoundRecap(args: {
   const missedWords = args.allPossibleWords
     .filter((w) => !foundSet.has(w))
     .sort((a, b) => b.length - a.length || a.localeCompare(b))
+    .slice(0, 80)
 
   return {
     wave: args.wave,

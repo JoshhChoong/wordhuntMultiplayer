@@ -590,7 +590,7 @@ export class WordHuntRoom extends Server<Env> {
 
     const remaining = this.state.players.filter((p) => p.status === 'active')
     if (remaining.length <= 1) {
-      this.finishMatch(remaining[0]?.id ?? null)
+      this.finishMatch(remaining[0]?.id ?? null, victim.id)
       return
     }
 
@@ -608,9 +608,12 @@ export class WordHuntRoom extends Server<Env> {
     }
   }
 
-  private finishMatch(winnerId: string | null) {
+  private finishMatch(
+    winnerId: string | null,
+    eliminatedPlayerId: string | null = null,
+  ) {
     this.clearTimers()
-    this.archiveCurrentRound(null)
+    this.archiveCurrentRound(eliminatedPlayerId)
     this.state.phase = 'finished'
     this.state.winnerId = winnerId
 

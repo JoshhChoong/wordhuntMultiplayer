@@ -19,6 +19,7 @@ const DICT = new Set([
   'tony',
   'are',
   'art',
+  'dog',
 ])
 
 const PATHS: Record<string, TileCoord[]> = {
@@ -388,6 +389,58 @@ describe('elimination → victory workflow', () => {
     expect(engine.state.phase).toBe('finished')
     expect(engine.state.roundHistory.length).toBeGreaterThanOrEqual(2)
     expect(engine.state.roundHistory.at(-1)?.board).toBeTruthy()
+    expect(engine.state.roundHistory.at(-1)?.eliminatedPlayerId).toBeTruthy()
+  })
+
+  it('keeps per-board words separate across three players', () => {
+    const engine = new MatchEngine('SEP', (w) => DICT.has(w))
+    engine.join('p1', 'Alice')
+    engine.join('p2', 'Bob')
+    engine.join('p3', 'Cara')
+    engine.start('p1', BOARD, ['cat', 'care', 'ton'])
+
+    engine.submit('p1', 'cat', PATHS.cat)
+    engine.submit('p2', 'care', PATHS.care)
+
+    engine.state.players[0].score = 300
+    engine.state.players[1].score = 200
+    engine.state.players[2].score = 100
+
+    const board2: string[][] = [
+      ['D', 'O', 'G', 'S'],
+      ['A', 'B', 'C', 'D'],
+      ['E', 'F', 'G', 'H'],
+      ['I', 'J', 'K', 'L'],
+    ]
+    engine.eliminate({ board: board2, words: ['dog'] })
+    engine.submit('p1', 'dog', [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ])
+
+    engine.state.players[0].score = 400
+    engine.state.players[1].score = 200
+    engine.eliminate()
+
+    expect(engine.state.phase).toBe('finished')
+    expect(engine.state.roundHistory).toHaveLength(2)
+
+    const wave1 = engine.state.roundHistory[0]
+    expect(wave1.playerWords.find((p) => p.playerId === 'p1')?.words).toEqual([
+      'cat',
+    ])
+    expect(wave1.playerWords.find((p) => p.playerId === 'p2')?.words).toEqual([
+      'care',
+    ])
+    expect(wave1.eliminatedPlayerId).toBe('p3')
+
+    const wave2 = engine.state.roundHistory[1]
+    expect(wave2.playerWords.find((p) => p.playerId === 'p1')?.words).toEqual([
+      'dog',
+    ])
+    expect(wave2.playerWords.find((p) => p.playerId === 'p2')?.words).toEqual([])
+    expect(wave2.eliminatedPlayerId).toBe('p2')
   })
 })
 

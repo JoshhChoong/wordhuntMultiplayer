@@ -25,8 +25,7 @@ export function MiniBoard({
     })
     .join(' ')
 
-  const status =
-    word && !path ? 'Not on this board' : word && path ? 'Path highlighted' : '\u00a0'
+  const status = word && path ? 'Path highlighted' : '\u00a0'
 
   const highlight = word ? scorePopColorCss(word.length) : null
   const stroke = highlight?.background ?? 'rgba(232, 93, 58, 0.85)'

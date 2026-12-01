@@ -1,36 +1,113 @@
 import { useMemo, useRef, useState } from 'react'
-import { useGameStore } from '../store/gameStore'
+import {
+  useGameStore,
+  type BoardSnapshot,
+} from '../store/gameStore'
 import { scoreWord } from '../shared/scoring'
 import { findWordPath } from '../shared/trie'
-import type { RoundRecap, RoomState } from '../shared/types'
+import type { PlayerState, RoundRecap, RoomState } from '../shared/types'
 import { WordChip, sortWordsLongestFirst } from './WordChip'
 import { MiniBoard } from './MiniBoard'
 
-/** Prefer archived rounds; fall back to a single synthetic board from final state. */
-function boardsFromState(state: RoomState): RoundRecap[] {
-  if (state.roundHistory?.length) return state.roundHistory
-  if (!state.board) return []
-  return [
-    {
-      wave: Math.max(1, state.wave),
-      board: state.board,
-      playerWords: state.players.map((p) => ({
+/** Keep only words that can actually be spelled on this board. */
+function wordsOnBoard(board: string[][], words: string[]): string[] {
+  return words.filter((w) => Boolean(findWordPath(board, w)))
+}
+
+/**
+ * Prefer server roundHistory when it covers every board we saw.
+ * Otherwise rebuild from client snapshots + words filtered onto each grid.
+ */
+function boardsFromState(
+  state: RoomState,
+  snapshots: BoardSnapshot[],
+): RoundRecap[] {
+  const history = state.roundHistory ?? []
+  const useHistory =
+    history.length > 0 && history.length >= Math.max(1, snapshots.length)
+
+  if (useHistory) {
+    return history.map((round) => ({
+      ...round,
+      playerWords: round.playerWords.map((entry) => ({
+        ...entry,
+        words: wordsOnBoard(round.board, entry.words),
+      })),
+      missedWords: wordsOnBoard(round.board, round.missedWords),
+    }))
+  }
+
+  const boards =
+    snapshots.length > 0
+      ? [...snapshots].sort((a, b) => a.wave - b.wave)
+      : state.board
+        ? [{ wave: Math.max(1, state.wave), board: state.board }]
+        : []
+
+  if (boards.length === 0) return []
+
+  // Assign each found word to the earliest board it appears on so words
+  // don't repeat across every board that happens to contain them.
+  const claimed = new Set<string>()
+
+  return boards.map((snap) => {
+    const fromHistory = history.find((r) => r.wave === snap.wave)
+    const eliminatedPlayerId =
+      fromHistory?.eliminatedPlayerId ??
+      state.players.find((p) => p.eliminatedAtWave === snap.wave)?.id ??
+      null
+
+    const playerWords = state.players.map((p) => {
+      const sourceWords =
+        fromHistory?.playerWords.find((e) => e.playerId === p.id)?.words ??
+        p.wordsFound
+      const onBoard = wordsOnBoard(snap.board, sourceWords).filter(
+        (w) => !claimed.has(`${p.id}:${w}`),
+      )
+      for (const w of onBoard) claimed.add(`${p.id}:${w}`)
+      return {
         playerId: p.id,
         name: p.name,
-        words: [...p.wordsFound],
-      })),
-      missedWords: [...(state.missedWordsRecap ?? [])],
-      eliminatedPlayerId: null,
-    },
-  ]
+        words: onBoard,
+      }
+    })
+
+    const foundOnBoard = new Set(playerWords.flatMap((p) => p.words))
+    const missedSource = fromHistory?.missedWords ?? state.missedWordsRecap ?? []
+    const missedWords = wordsOnBoard(
+      snap.board,
+      missedSource.filter((w) => !foundOnBoard.has(w)),
+    )
+
+    return {
+      wave: snap.wave,
+      board: snap.board.map((row) => [...row]),
+      playerWords,
+      missedWords,
+      eliminatedPlayerId,
+    }
+  })
 }
 
 function boardScore(words: string[]): number {
   return words.reduce((sum, w) => sum + scoreWord(w), 0)
 }
 
+function isEliminatedOnBoard(
+  playerId: string,
+  board: RoundRecap,
+  players: PlayerState[],
+): boolean {
+  if (board.eliminatedPlayerId === playerId) return true
+  const player = players.find((p) => p.id === playerId)
+  if (!player || player.status !== 'eliminated') return false
+  const at = player.eliminatedAtWave
+  return at != null && at <= board.wave
+}
+
 export function MatchResults() {
   const state = useGameStore((s) => s.state)
+  const boardSnapshots = useGameStore((s) => s.boardSnapshots)
   const yourId = useGameStore((s) => s.yourId)
   const playAgain = useGameStore((s) => s.playAgain)
   const goHome = useGameStore((s) => s.goHome)
@@ -40,8 +117,11 @@ export function MatchResults() {
   const swipeStartX = useRef<number | null>(null)
 
   const boards = useMemo(
-    () => (state?.phase === 'finished' ? boardsFromState(state) : []),
-    [state],
+    () =>
+      state?.phase === 'finished'
+        ? boardsFromState(state, boardSnapshots)
+        : [],
+    [state, boardSnapshots],
   )
   const safeIndex = boards.length
     ? Math.min(Math.max(0, boardIndex), boards.length - 1)
@@ -66,12 +146,30 @@ export function MatchResults() {
     setPreviewWord(null)
   }
 
+  const selectWord = (word: string | null) => {
+    if (!word || !activeBoard) {
+      setPreviewWord(null)
+      return
+    }
+    // Only highlight words that exist on the selected board
+    if (!findWordPath(activeBoard.board, word)) {
+      setPreviewWord(null)
+      return
+    }
+    setPreviewWord(word)
+  }
+
   const rankedForBoard = activeBoard
     ? [...activeBoard.playerWords]
         .map((entry) => ({
           ...entry,
           score: boardScore(entry.words),
           words: sortWordsLongestFirst(entry.words),
+          eliminated: isEliminatedOnBoard(
+            entry.playerId,
+            activeBoard,
+            state.players,
+          ),
         }))
         .sort((a, b) => b.score - a.score || b.words.length - a.words.length)
     : []
@@ -136,7 +234,6 @@ export function MatchResults() {
             selectBoard(delta < 0 ? safeIndex + 1 : safeIndex - 1)
           }}
         >
-          {/* Board 1 //// Board 2 //// Board 3 */}
           <nav aria-label="Board selector">
             <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {boards.map((board, i) => {
@@ -158,15 +255,14 @@ export function MatchResults() {
                 )
               })}
             </div>
-            {boards.length > 1 && (
-              <p className="mt-2 text-center text-[11px] text-ink/40">
-                Swipe or tap to switch boards
-                {eliminated ? ` · Eliminated: ${eliminated.name}` : ''}
-              </p>
-            )}
+            <p className="mt-2 text-center text-[11px] text-ink/40">
+              {boards.length > 1
+                ? 'Swipe or tap to switch boards'
+                : `Board ${safeIndex + 1}`}
+              {eliminated ? ` · Eliminated: ${eliminated.name}` : ''}
+            </p>
           </nav>
 
-          {/* Board X leaderboard */}
           <section>
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
               Board {safeIndex + 1} leaderboard
@@ -208,9 +304,16 @@ export function MatchResults() {
                               Host
                             </span>
                           ) : null}
+                          {entry.eliminated ? (
+                            <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-danger">
+                              Eliminated
+                            </span>
+                          ) : null}
                         </p>
                         <p className="truncate text-xs text-ink/50">
-                          {entry.words.length} words
+                          {entry.eliminated && entry.words.length === 0
+                            ? 'Eliminated'
+                            : `${entry.words.length} words`}
                           {expanded ? ' · hide' : ' · show words'}
                         </p>
                       </div>
@@ -221,7 +324,9 @@ export function MatchResults() {
                     {expanded && (
                       <div className="mt-3 flex flex-wrap gap-1.5 border-t border-ink/10 pt-3">
                         {entry.words.length === 0 ? (
-                          <p className="text-xs text-ink/45">No words found</p>
+                          <p className="text-xs text-ink/45">
+                            {entry.eliminated ? 'Eliminated' : 'No words found'}
+                          </p>
                         ) : (
                           entry.words.map((w) => (
                             <WordChip
@@ -229,7 +334,7 @@ export function MatchResults() {
                               word={w}
                               interactive
                               active={previewWord === w}
-                              onHighlight={setPreviewWord}
+                              onHighlight={selectWord}
                             />
                           ))
                         )}
@@ -241,7 +346,6 @@ export function MatchResults() {
             </ol>
           </section>
 
-          {/* Display grid for board X */}
           {activeBoard && (
             <section>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
@@ -253,21 +357,18 @@ export function MatchResults() {
               <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
                 <MiniBoard
                   board={activeBoard.board}
-                  path={previewWord ? previewPath : null}
-                  word={previewWord ?? undefined}
+                  path={previewWord && previewPath ? previewPath : null}
+                  word={previewWord && previewPath ? previewWord : undefined}
                 />
                 <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
-                  {previewWord
-                    ? previewPath
-                      ? `${previewWord.toUpperCase()} path on this board`
-                      : `${previewWord.toUpperCase()} isn’t on this board`
+                  {previewWord && previewPath
+                    ? `${previewWord.toUpperCase()} path on this board`
                     : 'Select a found or missed word to highlight its path.'}
                 </p>
               </div>
             </section>
           )}
 
-          {/* Missed words for board X */}
           {missed.length > 0 && (
             <section>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
@@ -283,7 +384,7 @@ export function MatchResults() {
                     word={w}
                     interactive
                     active={previewWord === w}
-                    onHighlight={setPreviewWord}
+                    onHighlight={selectWord}
                   />
                 ))}
               </div>
