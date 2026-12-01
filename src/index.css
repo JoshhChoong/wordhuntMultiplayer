@@ -125,3 +125,37 @@
 .word-result-toast {
   animation: word-result-pop 1.35s ease-out forwards;
 }
+
+/* Soft warning when you are on the elimination bubble */
+@keyframes you-danger-pulse {
+  0%,
+  100% {
+    background-color: rgb(198 40 40 / 0.1);
+    color: var(--color-danger);
+  }
+  50% {
+    background-color: rgb(198 40 40 / 0.28);
+    color: var(--color-danger);
+  }
+}
+
+/* Urgent warning in the final 10s — darker red */
+@keyframes you-danger-pulse-urgent {
+  0%,
+  100% {
+    background-color: rgb(120 16 16 / 0.22);
+    color: #7a1010;
+  }
+  50% {
+    background-color: rgb(120 16 16 / 0.55);
+    color: #5c0c0c;
+  }
+}
+
+.you-danger-pulse {
+  animation: you-danger-pulse 1.6s ease-in-out infinite;
+}
+
+.you-danger-pulse-urgent {
+  animation: you-danger-pulse-urgent 0.55s ease-in-out infinite;
+}

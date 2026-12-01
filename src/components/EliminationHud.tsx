@@ -67,6 +67,17 @@ export function EliminationHud() {
 
   const dangerId = active.length > 1 ? active[0]?.id : null
   const you = state.players.find((p) => p.id === yourId)
+  const youInDanger =
+    !isCountdown &&
+    !!yourId &&
+    yourId === dangerId &&
+    you?.status === 'active'
+  const youDangerPulse =
+    youInDanger && remainingSec <= 30 && remainingSec > 0
+      ? remainingSec <= 10
+        ? 'urgent'
+        : 'warn'
+      : null
   const ranked = [...state.players].sort((a, b) => {
     if (a.status !== b.status) return a.status === 'active' ? -1 : 1
     return b.score - a.score
@@ -162,17 +173,19 @@ export function EliminationHud() {
       >
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
-          const pulse = isDanger && inDangerZone
+          const selfPulse = p.id === yourId ? youDangerPulse : null
           const pops = popsByPlayer.get(p.id) ?? []
           return (
             <li
               key={p.id}
               className={`relative flex h-9 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
-                pulse
-                  ? 'animate-pulse bg-danger/15 text-danger'
-                  : p.status === 'eliminated'
-                    ? 'bg-ink/5 text-ink/40'
-                    : 'bg-white/50 text-ink'
+                selfPulse === 'urgent'
+                  ? 'you-danger-pulse-urgent'
+                  : selfPulse === 'warn'
+                    ? 'you-danger-pulse'
+                    : p.status === 'eliminated'
+                      ? 'bg-ink/5 text-ink/40'
+                      : 'bg-white/50 text-ink'
               }`}
             >
               <span
