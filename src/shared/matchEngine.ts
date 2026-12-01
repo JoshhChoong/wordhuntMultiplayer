@@ -74,13 +74,14 @@ export class MatchEngine {
     if (this.state.players.length >= MAX_PLAYERS) {
       return `Lobby is full (${MAX_PLAYERS} players max)`
     }
-    const inLobby = this.state.phase === 'lobby'
+    const joinsAsActive =
+      this.state.phase === 'lobby' || this.state.phase === 'countdown'
     this.state.players.push(
       createPlayer({
         id,
         name: trimmed,
-        status: inLobby ? 'active' : 'eliminated',
-        eliminatedAtWave: inLobby ? undefined : this.state.wave,
+        status: joinsAsActive ? 'active' : 'eliminated',
+        eliminatedAtWave: joinsAsActive ? undefined : this.state.wave,
       }),
     )
     if (!this.state.hostId) this.state.hostId = id

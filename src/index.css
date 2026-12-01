@@ -159,3 +159,20 @@
 .you-danger-pulse-urgent {
   animation: you-danger-pulse-urgent 0.55s ease-in-out infinite;
 }
+
+/* Celebrate 7+ letter words on that player's leaderboard row (all clients) */
+@keyframes big-word-flash {
+  0%,
+  100% {
+    background-color: rgb(0 172 193 / 0.14);
+    color: #006064;
+  }
+  50% {
+    background-color: rgb(0 172 193 / 0.5);
+    color: #004d56;
+  }
+}
+
+.big-word-flash {
+  animation: big-word-flash 0.4s ease-in-out 5;
+}

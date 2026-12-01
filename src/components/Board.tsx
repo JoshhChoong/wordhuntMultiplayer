@@ -101,7 +101,10 @@ export function Board() {
   }, [measure, board])
 
   useEffect(() => {
-    if (!lastWordResult) return
+    if (!lastWordResult) {
+      setFeedback(null)
+      return
+    }
     // Newest result wins: bump generation, remount toast (new key), restart fade
     const id = ++feedbackClearGen.current
     setFeedback({

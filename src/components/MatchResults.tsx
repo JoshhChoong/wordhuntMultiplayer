@@ -8,6 +8,7 @@ import { findWordPath } from '../shared/trie'
 import type { PlayerState, RoundRecap, RoomState } from '../shared/types'
 import { WordChip, sortWordsLongestFirst } from './WordChip'
 import { MiniBoard } from './MiniBoard'
+import { LobbyChat } from './LobbyChat'
 
 /** Keep only words that can actually be spelled on this board. */
 function wordsOnBoard(board: string[][], words: string[]): string[] {
@@ -180,18 +181,29 @@ export function MatchResults() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
-      <header className="text-center">
-        <p className="font-display text-4xl text-ember sm:text-5xl">Victory!</p>
-        <p className="mt-3 text-base text-ink sm:text-lg">
-          {winner ? (
-            <>
-              <span className="font-semibold">{winner.name}</span> takes the crown
-            </>
-          ) : (
-            'No survivors'
-          )}
-        </p>
-      </header>
+      <div className="flex items-start justify-between gap-4">
+        <header className="min-w-0 text-left">
+          <p className="font-display text-4xl text-ember sm:text-5xl">Victory!</p>
+          <p className="mt-3 text-base text-ink sm:text-lg">
+            {winner ? (
+              <>
+                <span className="font-semibold">{winner.name}</span> takes the
+                crown
+              </>
+            ) : (
+              'No survivors'
+            )}
+          </p>
+        </header>
+        <div className="shrink-0 text-right">
+          <p className="text-xs uppercase tracking-widest text-ink/45">
+            Room code
+          </p>
+          <p className="font-code text-3xl uppercase text-ink sm:text-4xl">
+            {state.code}
+          </p>
+        </div>
+      </div>
 
       <div
         className={`rounded-xl px-4 py-3 ${
@@ -382,6 +394,8 @@ export function MatchResults() {
           )}
         </div>
       )}
+
+      <LobbyChat />
 
       <div className="mt-auto flex flex-col gap-3 pb-2">
         {isHost ? (

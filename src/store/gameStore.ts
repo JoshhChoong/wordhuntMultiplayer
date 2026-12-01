@@ -18,7 +18,6 @@ import {
 } from '../lib/audio'
 
 const NAME_KEY = 'wordhunt_display_name'
-const MUTE_KEY = 'wordhunt_muted'
 const POP_TTL_MS = 2200
 const CONNECT_TIMEOUT_MS = 10_000
 
@@ -35,14 +34,6 @@ function saveName(name: string) {
     localStorage.setItem(NAME_KEY, name)
   } catch {
     /* ignore */
-  }
-}
-
-function loadMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTE_KEY) === '1'
-  } catch {
-    return false
   }
 }
 
@@ -87,7 +78,6 @@ interface GameStore {
   } | null
   scorePops: ScorePop[]
   chat: ChatMessage[]
-  muted: boolean
   error: string | null
   partyHost: string | null
 
@@ -108,7 +98,6 @@ interface GameStore {
   kickPlayer: (playerId: string) => void
   sendChat: (text: string) => void
   copyInviteLink: () => Promise<void>
-  toggleMute: () => void
   clearError: () => void
   pruneScorePops: () => void
   goHome: () => void
@@ -214,7 +203,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   lastWordResult: null,
   scorePops: [],
   chat: [],
-  muted: loadMuted(),
   error: null,
   partyHost: null,
   socket: null,
@@ -414,6 +402,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
           }
         }
 
+        // Drop prior-match toasts/pops so a new game never flashes old results
+        const resetMatchFx =
+          next.phase === 'lobby' ||
+          next.phase === 'countdown' ||
+          (next.phase === 'playing' &&
+            prevState != null &&
+            prevState.phase !== 'playing')
+
         set({
           state: next,
           boardSnapshots,
@@ -424,6 +420,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
           error: null,
           connecting: false,
           connected: true,
+          ...(resetMatchFx
+            ? { lastWordResult: null, scorePops: [] }
+            : {}),
         })
       } else if (msg.type === 'WORD_RESULT') {
         set({
@@ -678,17 +677,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
   },
 
-  toggleMute: () => {
-    const next = !get().muted
-    try {
-      localStorage.setItem(MUTE_KEY, next ? '1' : '0')
-    } catch {
-      /* ignore */
-    }
-    setMuted(next)
-    set({ muted: next })
-  },
-
   clearError: () => set({ error: null }),
 
   pruneScorePops: () => {
@@ -712,4 +700,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 }))
 
-setMuted(useGameStore.getState().muted)
+// Sound is always on
+setMuted(false)
+try {
+  localStorage.removeItem('wordhunt_muted')
+} catch {
+  /* ignore */
+}

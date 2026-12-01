@@ -344,6 +344,13 @@ export function Home() {
                           </span>
                           <span className="block truncate text-xs text-ink/50">
                             Host {lobby.hostName}
+                            {lobby.phase && lobby.phase !== 'lobby'
+                              ? ` · ${
+                                  lobby.phase === 'finished'
+                                    ? 'results'
+                                    : 'in match'
+                                }`
+                              : ''}
                           </span>
                         </span>
                         <span className="shrink-0 text-sm font-semibold text-ink/60">

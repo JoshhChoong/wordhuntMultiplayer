@@ -3,6 +3,8 @@ export interface OpenLobbyInfo {
   hostName: string
   playerCount: number
   updatedAt: number
+  /** Present so joiners can see lobby vs in-match rooms */
+  phase?: 'lobby' | 'countdown' | 'playing' | 'finished'
 }
 
 /** Drop stale directory entries (room crashed / idle without unregister). */

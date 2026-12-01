@@ -17,8 +17,6 @@ function useNow(active: boolean, interval = 100) {
 export function EliminationHud() {
   const state = useGameStore((s) => s.state)
   const yourId = useGameStore((s) => s.yourId)
-  const muted = useGameStore((s) => s.muted)
-  const toggleMute = useGameStore((s) => s.toggleMute)
   const scorePops = useGameStore((s) => s.scorePops)
   const pruneScorePops = useGameStore((s) => s.pruneScorePops)
 
@@ -84,10 +82,13 @@ export function EliminationHud() {
   })
 
   const popsByPlayer = new Map<string, typeof scorePops>()
+  /** Latest 7+ letter pop id per player — drives a cyan flash everyone can see */
+  const bigWordFlashByPlayer = new Map<string, string>()
   for (const pop of scorePops) {
     const list = popsByPlayer.get(pop.playerId) ?? []
     list.push(pop)
     popsByPlayer.set(pop.playerId, list)
+    if (pop.wordLen >= 7) bigWordFlashByPlayer.set(pop.playerId, pop.id)
   }
 
   return (
@@ -120,14 +121,14 @@ export function EliminationHud() {
             ))}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={toggleMute}
-          className="min-h-11 min-w-11 shrink-0 rounded-lg border border-ink/10 bg-white/60 px-2 text-[10px] font-semibold uppercase tracking-wide text-ink/70 sm:px-3 sm:text-xs"
-          aria-label={muted ? 'Unmute' : 'Mute'}
-        >
-          {muted ? 'Muted' : 'Sound'}
-        </button>
+        <div className="shrink-0 text-right">
+          <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
+            Room
+          </p>
+          <p className="font-code text-lg uppercase leading-none text-ink sm:text-xl">
+            {state.code}
+          </p>
+        </div>
       </div>
 
       <div className="h-1.5 overflow-hidden rounded-full bg-ink/10">
@@ -174,18 +175,21 @@ export function EliminationHud() {
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
           const selfPulse = p.id === yourId ? youDangerPulse : null
+          const bigWordFlashId = bigWordFlashByPlayer.get(p.id)
           const pops = popsByPlayer.get(p.id) ?? []
           return (
             <li
-              key={p.id}
+              key={bigWordFlashId ? `${p.id}-${bigWordFlashId}` : p.id}
               className={`relative flex h-9 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
-                selfPulse === 'urgent'
-                  ? 'you-danger-pulse-urgent'
-                  : selfPulse === 'warn'
-                    ? 'you-danger-pulse'
-                    : p.status === 'eliminated'
-                      ? 'bg-ink/5 text-ink/40'
-                      : 'bg-white/50 text-ink'
+                bigWordFlashId
+                  ? 'big-word-flash'
+                  : selfPulse === 'urgent'
+                    ? 'you-danger-pulse-urgent'
+                    : selfPulse === 'warn'
+                      ? 'you-danger-pulse'
+                      : p.status === 'eliminated'
+                        ? 'bg-ink/5 text-ink/40'
+                        : 'bg-white/50 text-ink'
               }`}
             >
               <span

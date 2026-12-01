@@ -44,7 +44,7 @@ const LOBBY_CORS: HeadersInit = {
   'Access-Control-Allow-Headers': 'Content-Type',
 }
 
-/** Global registry of joinable lobbies (phase === lobby, has players). */
+/** Global registry of joinable rooms (any phase, has players, not private). */
 export class LobbyDirectory extends DurableObject<Env> {
   private async read(): Promise<OpenLobbyInfo[]> {
     return (await this.ctx.storage.get<OpenLobbyInfo[]>('lobbies')) ?? []
@@ -74,6 +74,7 @@ export class LobbyDirectory extends DurableObject<Env> {
         code?: string
         hostName?: string
         playerCount?: number
+        phase?: OpenLobbyInfo['phase']
       }
       try {
         body = (await request.json()) as typeof body
@@ -97,11 +98,18 @@ export class LobbyDirectory extends DurableObject<Env> {
       if (body.action === 'remove') {
         list = removeOpenLobby(list, code)
       } else {
+        const phase = body.phase
         list = upsertOpenLobby(list, {
           code,
           hostName: String(body.hostName ?? 'Host').slice(0, 16),
           playerCount: Math.max(0, Math.floor(Number(body.playerCount) || 0)),
           updatedAt: Date.now(),
+          ...(phase === 'lobby' ||
+          phase === 'countdown' ||
+          phase === 'playing' ||
+          phase === 'finished'
+            ? { phase }
+            : {}),
         })
       }
       await this.write(list)
@@ -295,16 +303,14 @@ export class WordHuntRoom extends Server<Env> {
     void this.syncLobbyDirectory()
   }
 
-  /** Publish joinable lobbies to the global directory (best-effort). */
+  /** Publish joinable rooms to the global directory (any phase, if not private). */
   private async syncLobbyDirectory() {
     try {
       const stub = this.env.LobbyDirectory.get(
         this.env.LobbyDirectory.idFromName('global'),
       )
       const joinable =
-        this.state.phase === 'lobby' &&
-        this.state.players.length > 0 &&
-        !this.state.isPrivate
+        this.state.players.length > 0 && !this.state.isPrivate
       const host =
         this.state.players.find((p) => p.id === this.state.hostId)?.name ??
         this.state.players[0]?.name ??
@@ -320,6 +326,7 @@ export class WordHuntRoom extends Server<Env> {
                   code: this.state.code,
                   hostName: host,
                   playerCount: this.state.players.length,
+                  phase: this.state.phase,
                 }
               : { action: 'remove', code: this.state.code },
           ),
@@ -328,6 +335,21 @@ export class WordHuntRoom extends Server<Env> {
     } catch {
       /* directory is non-critical */
     }
+  }
+
+  private pushSystemChat(text: string) {
+    if (!Array.isArray(this.state.chat)) this.state.chat = []
+    const message = {
+      id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      playerId: 'system',
+      name: 'System',
+      text,
+      at: Date.now(),
+    }
+    this.state.chat = [...this.state.chat, message].slice(-80)
+    this.broadcast(
+      JSON.stringify({ type: 'CHAT', message } satisfies ServerMessage),
+    )
   }
 
   onConnect(conn: Connection) {
@@ -490,7 +512,9 @@ export class WordHuntRoom extends Server<Env> {
       return
     }
 
-    const inLobby = this.state.phase === 'lobby'
+    // Lobby + countdown: join as a full player. Mid/post match: spectator seat.
+    const joinsAsActive =
+      this.state.phase === 'lobby' || this.state.phase === 'countdown'
     const player: PlayerState = {
       id: conn.id,
       name: trimmed,
@@ -498,8 +522,8 @@ export class WordHuntRoom extends Server<Env> {
       wordsFound: [],
       longestWord: '',
       lastScoreAt: 0,
-      status: inLobby ? 'active' : 'eliminated',
-      eliminatedAtWave: inLobby ? undefined : this.state.wave,
+      status: joinsAsActive ? 'active' : 'eliminated',
+      eliminatedAtWave: joinsAsActive ? undefined : this.state.wave,
     }
     this.state.players.push(player)
     if (!this.state.hostId) this.state.hostId = conn.id
@@ -536,6 +560,7 @@ export class WordHuntRoom extends Server<Env> {
       p.status = 'active'
       p.eliminatedAtWave = undefined
     }
+    this.pushSystemChat('Match starting!')
     this.broadcastState()
     void this.syncLobbyDirectory()
 
@@ -664,6 +689,11 @@ export class WordHuntRoom extends Server<Env> {
     }
     this.state.missedWordsRecap.sort(
       (a, b) => b.length - a.length || a.localeCompare(b),
+    )
+    const winnerName =
+      this.state.players.find((p) => p.id === winnerId)?.name ?? null
+    this.pushSystemChat(
+      winnerName ? `${winnerName} wins the match!` : 'Match over — no survivors.',
     )
     this.touchActivity()
     this.broadcastState()

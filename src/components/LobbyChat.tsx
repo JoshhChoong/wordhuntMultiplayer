@@ -42,19 +42,28 @@ export function LobbyChat() {
             {connected ? 'Say hi while you wait…' : 'Connecting…'}
           </p>
         ) : (
-          chat.map((m) => (
-            <div key={m.id} className="text-sm leading-snug">
-              <span
-                className={`font-semibold ${
-                  m.playerId === yourId ? 'text-ember' : 'text-ink'
-                }`}
+          chat.map((m) =>
+            m.playerId === 'system' ? (
+              <div
+                key={m.id}
+                className="text-center text-xs font-semibold uppercase tracking-wide text-ink/50"
               >
-                {m.name}
-                {m.playerId === yourId ? ' (you)' : ''}
-              </span>
-              <span className="text-ink/70">: {m.text}</span>
-            </div>
-          ))
+                {m.text}
+              </div>
+            ) : (
+              <div key={m.id} className="text-sm leading-snug">
+                <span
+                  className={`font-semibold ${
+                    m.playerId === yourId ? 'text-ember' : 'text-ink'
+                  }`}
+                >
+                  {m.name}
+                  {m.playerId === yourId ? ' (you)' : ''}
+                </span>
+                <span className="text-ink/70">: {m.text}</span>
+              </div>
+            ),
+          )
         )}
         <div ref={bottomRef} />
       </div>
