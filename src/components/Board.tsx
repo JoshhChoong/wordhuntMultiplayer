@@ -337,7 +337,31 @@ export function Board() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="grid h-full grid-cols-4 grid-rows-4 gap-1.5 sm:gap-3">
+        {/* Path drawn under tiles so letters stay legible */}
+        <svg
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+          aria-hidden
+        >
+          {svgPoints && (
+            <polyline
+              points={svgPoints}
+              fill="none"
+              stroke="rgba(232, 93, 58, 0.85)"
+              strokeWidth={5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          {path.map((c, idx) => {
+            const g = centers.find(
+              (x) => x.coord[0] === c[0] && x.coord[1] === c[1],
+            )
+            if (!g) return null
+            return <circle key={idx} cx={g.cx} cy={g.cy} r={7} fill="#E85D3A" />
+          })}
+        </svg>
+
+        <div className="relative z-10 grid h-full grid-cols-4 grid-rows-4 gap-1.5 sm:gap-3">
           {board.flatMap((row, r) =>
             row.map((letter, c) => {
               const i = r * GRID + c
@@ -360,29 +384,6 @@ export function Board() {
             }),
           )}
         </div>
-
-        <svg
-          className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-          aria-hidden
-        >
-          {svgPoints && (
-            <polyline
-              points={svgPoints}
-              fill="none"
-              stroke="rgba(232, 93, 58, 0.85)"
-              strokeWidth={5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-          {path.map((c, idx) => {
-            const g = centers.find(
-              (x) => x.coord[0] === c[0] && x.coord[1] === c[1],
-            )
-            if (!g) return null
-            return <circle key={idx} cx={g.cx} cy={g.cy} r={7} fill="#E85D3A" />
-          })}
-        </svg>
       </div>
     </div>
   )
