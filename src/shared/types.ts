@@ -81,6 +81,8 @@ export type ClientMessage =
   | { type: 'SET_PRIVATE'; isPrivate: boolean }
   | { type: 'CHAT'; text: string }
   | { type: 'KICK'; playerId: string }
+  /** Explicit leave — don't rely only on websocket close (tab close / Leave button) */
+  | { type: 'LEAVE' }
 
 /** Server → Client */
 export type ServerMessage =

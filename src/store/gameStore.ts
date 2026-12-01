@@ -137,6 +137,33 @@ function clearConnectTimer() {
   }
 }
 
+/** Best-effort leave on tab close so the server can drop us + promote host. */
+function sendLeaveAndCloseSocket(socket: PartySocket | null | undefined) {
+  if (!socket) return
+  try {
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'LEAVE' } satisfies ClientMessage))
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    socket.close()
+  } catch {
+    /* ignore */
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const onPageExit = () => {
+    const { socket, screen } = useGameStore.getState()
+    if (screen === 'home' || !socket) return
+    sendLeaveAndCloseSocket(socket)
+  }
+  window.addEventListener('pagehide', onPageExit)
+  window.addEventListener('beforeunload', onPageExit)
+}
+
 /** Permanently leave a room (kick / idle / forced). Stops PartySocket reconnect+rejoin. */
 function forceLeaveRoom(
   error: string,
@@ -260,6 +287,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const socket = new PartySocket({
       host,
       room: roomCode,
+      // Server closes (kick / idle) must not auto-reJOIN the lobby
+      shouldReconnectOnClose: (event) => {
+        const reason = event.reason ?? ''
+        if (reason === 'kicked' || /kicked/i.test(reason)) return false
+        if (reason === 'idle' || /timed out|idle/i.test(reason)) return false
+        if (reason === 'no-room' || reason === 'full') return false
+        return true
+      },
     })
 
     connectTimer = setTimeout(() => {
@@ -558,9 +593,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   disconnect: () => {
+    const socket = get().socket
+    // Tell the server immediately — don't wait for websocket close delivery
+    sendLeaveAndCloseSocket(socket)
     connectGeneration++
     clearConnectTimer()
-    get().socket?.close()
     set({
       socket: null,
       connected: false,
@@ -571,6 +608,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       yourId: null,
       screen: 'home',
       scorePops: [],
+      chat: [],
+      lastWordResult: null,
     })
   },
 

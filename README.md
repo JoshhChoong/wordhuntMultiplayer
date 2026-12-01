@@ -2,6 +2,4 @@
 
 In highschool, i made a couple of great friends through an imessage game - gamepigeon wordhunt.
 
-I've been feeling a bit lonely lately, so wanted to try and reconnect through a multiplayer experience
-
-I also added a online chat via websockets and a battle royale elimination mode as additional features
+I wanted to reconnect, so i rebuilt the game in multiplayer, added a online chat via websockets, and expanded the premise to a battle royale elimination mode!

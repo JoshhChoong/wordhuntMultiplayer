@@ -42,6 +42,7 @@ function connect(
   const wordResults: Extract<ServerMessage, { type: 'WORD_RESULT' }>[] = []
   const chats: Extract<ServerMessage, { type: 'CHAT' }>['message'][] = []
   const errors: string[] = []
+  const kicked: string[] = []
   const waiters: Array<(s: RoomState) => void> = []
   const chatWaiters: Array<(m: (typeof chats)[number]) => void> = []
 
@@ -65,6 +66,8 @@ function connect(
       } else if (msg.type === 'CHAT') {
         chats.push(msg.message)
         for (const w of [...chatWaiters]) w(msg.message)
+      } else if (msg.type === 'KICKED') {
+        kicked.push(msg.reason)
       } else if (msg.type === 'ERROR') {
         errors.push(msg.message)
       }
@@ -130,10 +133,15 @@ function connect(
     wordResults,
     chats,
     errors,
+    kicked,
     waitFor,
     waitForChat,
     send(msg: object) {
       socket.send(JSON.stringify(msg))
+    },
+    leave() {
+      socket.send(JSON.stringify({ type: 'LEAVE' }))
+      socket.close()
     },
     close() {
       socket.close()
@@ -187,6 +195,50 @@ describe.runIf(online)('live PartyKit workflow', () => {
     expect(guest.chats.some((m) => m.text === 'hi back')).toBe(true)
 
     host.close()
+    guest.close()
+  }, 20000)
+
+  it('kicks a lobby member and keeps them out', async () => {
+    const room = `K${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+    const host = connect(room, 'Host', 'create')
+    await host.ready
+    const guest = connect(room, 'Guest', 'join')
+    await guest.ready
+    await host.waitFor((s) => s.players.length >= 2, 8000)
+
+    host.send({ type: 'KICK', playerId: guest.yourId })
+    const afterKick = await host.waitFor(
+      (s) => !s.players.some((p) => p.id === guest.yourId),
+      8000,
+    )
+    expect(afterKick.players.map((p) => p.id)).toEqual([host.yourId])
+    await new Promise((r) => setTimeout(r, 200))
+    expect(guest.kicked.length).toBeGreaterThan(0)
+
+    host.close()
+    guest.close()
+  }, 20000)
+
+  it('removes a player on LEAVE and promotes a new host', async () => {
+    const room = `L${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+    const host = connect(room, 'Host', 'create')
+    await host.ready
+    const guest = connect(room, 'Guest', 'join')
+    await guest.ready
+    await host.waitFor((s) => s.players.length >= 2, 8000)
+    expect(host.state?.hostId).toBe(host.yourId)
+
+    host.leave()
+    const afterLeave = await guest.waitFor(
+      (s) =>
+        s.players.length === 1 &&
+        s.players[0]?.id === guest.yourId &&
+        s.hostId === guest.yourId,
+      8000,
+    )
+    expect(afterLeave.hostId).toBe(guest.yourId)
+    expect(afterLeave.players).toHaveLength(1)
+
     guest.close()
   }, 20000)
 

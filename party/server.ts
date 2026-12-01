@@ -126,6 +126,8 @@ export class WordHuntRoom extends Server<Env> {
   private lastActivityAt = Date.now()
   private currentBoardFound = new Map<string, Set<string>>()
   private booted = false
+  /** Temporarily reject re-JOIN from kicked PartySocket ids (same `_pk`). */
+  private kickedUntil = new Map<string, number>()
 
   // Keep the DO awake while a lobby/match is live. Hibernation wiped in-memory
   // players/timers so a second joiner could reset the room to "only me".
@@ -183,10 +185,45 @@ export class WordHuntRoom extends Server<Env> {
   private transferHostIfNeeded(departedId: string) {
     if (this.state.hostId !== departedId) return
     const live = new Set([...this.getConnections()].map((c) => c.id))
-    const next = this.state.players.find(
-      (p) => p.id !== departedId && live.has(p.id),
-    )
+    const remaining = this.state.players.filter((p) => p.id !== departedId)
+    // Prefer a still-connected active player, then any live seat, then roster order
+    const next =
+      remaining.find((p) => p.status === 'active' && live.has(p.id)) ??
+      remaining.find((p) => live.has(p.id)) ??
+      remaining[0]
     this.state.hostId = next?.id ?? ''
+  }
+
+  /** Drop a player from the room (lobby splice / mid-match eliminate) and reassign host. */
+  private removePlayer(playerId: string): boolean {
+    const idx = this.state.players.findIndex((p) => p.id === playerId)
+    if (idx === -1) return false
+
+    if (this.state.phase === 'lobby') {
+      this.state.players.splice(idx, 1)
+      this.transferHostIfNeeded(playerId)
+      this.broadcastState()
+      this.touchActivity()
+      void this.syncLobbyDirectory()
+      return true
+    }
+
+    if (this.state.phase === 'finished') {
+      // Keep them on the results board, but hand off host if they left
+      this.transferHostIfNeeded(playerId)
+      this.broadcastState()
+      this.touchActivity()
+      return true
+    }
+
+    const player = this.state.players[idx]
+    if (player.status === 'active') {
+      player.status = 'eliminated'
+      player.eliminatedAtWave = this.state.wave
+    }
+    this.transferHostIfNeeded(playerId)
+    this.checkVictoryOrContinue()
+    return true
   }
 
   /** Lobby / finished rooms die after LOBBY_IDLE_MS with no player activity. */
@@ -304,30 +341,8 @@ export class WordHuntRoom extends Server<Env> {
 
   onClose(conn: Connection) {
     this.ensureBooted()
-    const id = conn.id
-    const idx = this.state.players.findIndex((p) => p.id === id)
-    if (idx === -1) return
-
-    if (this.state.phase === 'lobby') {
-      this.state.players.splice(idx, 1)
-      this.transferHostIfNeeded(id)
-      // If host left and nobody else is left, hostId is already ''
-      if (!this.state.hostId && this.state.players.length > 0) {
-        this.state.hostId = this.state.players[0]?.id ?? ''
-      }
-      this.broadcastState()
-      this.touchActivity()
-      void this.syncLobbyDirectory()
-      return
-    }
-
-    const player = this.state.players[idx]
-    if (player.status === 'active') {
-      player.status = 'eliminated'
-      player.eliminatedAtWave = this.state.wave
-    }
-    this.transferHostIfNeeded(id)
-    this.checkVictoryOrContinue()
+    // LEAVE / KICK may have already removed them — removePlayer is idempotent
+    this.removePlayer(conn.id)
   }
 
   // PartyServer swaps arg order vs PartyKit: (connection, message)
@@ -368,6 +383,9 @@ export class WordHuntRoom extends Server<Env> {
           break
         case 'KICK':
           this.handleKick(conn, msg.playerId)
+          break
+        case 'LEAVE':
+          this.handleLeave(conn)
           break
         case 'CHAT':
           this.handleChat(conn, msg.text)
@@ -420,6 +438,21 @@ export class WordHuntRoom extends Server<Env> {
       this.send(conn, { type: 'ERROR', message: 'Name required' })
       return
     }
+
+    const bannedUntil = this.kickedUntil.get(conn.id) ?? 0
+    if (bannedUntil > Date.now()) {
+      this.send(conn, {
+        type: 'KICKED',
+        reason: 'You were removed from the lobby by the host',
+      })
+      try {
+        conn.close(1000, 'kicked')
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+    this.kickedUntil.delete(conn.id)
 
     const existing = this.state.players.find((p) => p.id === conn.id)
     if (existing) {
@@ -741,19 +774,23 @@ export class WordHuntRoom extends Server<Env> {
       return
     }
     this.clearTimers()
-    const players = this.state.players.map((p) => ({
-      ...p,
-      score: 0,
-      wordsFound: [] as string[],
-      longestWord: '',
-      lastScoreAt: 0,
-      status: 'active' as const,
-      eliminatedAtWave: undefined,
-    }))
+    // Drop seats whose sockets are already gone (left / closed tab mid-results)
+    const live = new Set([...this.getConnections()].map((c) => c.id))
+    const players = this.state.players
+      .filter((p) => live.has(p.id))
+      .map((p) => ({
+        ...p,
+        score: 0,
+        wordsFound: [] as string[],
+        longestWord: '',
+        lastScoreAt: 0,
+        status: 'active' as const,
+        eliminatedAtWave: undefined,
+      }))
     const isPrivate = this.state.isPrivate ?? false
     const chat = this.state.chat ?? []
     this.state = this.emptyLobby(this.state.code)
-    this.state.hostId = conn.id
+    this.state.hostId = live.has(conn.id) ? conn.id : (players[0]?.id ?? '')
     this.state.players = players
     this.state.isPrivate = isPrivate
     this.state.chat = chat
@@ -770,6 +807,11 @@ export class WordHuntRoom extends Server<Env> {
     this.touchActivity()
     this.broadcastState()
     void this.syncLobbyDirectory()
+  }
+
+  /** Player voluntarily leaves (Leave button / tab close best-effort). */
+  private handleLeave(conn: Connection) {
+    this.removePlayer(conn.id)
   }
 
   /** Host removes a lobby member and closes their connection. */
@@ -792,23 +834,32 @@ export class WordHuntRoom extends Server<Env> {
       return
     }
 
+    // Block PartySocket auto-reconnect from re-JOINing with the same `_pk`
+    this.kickedUntil.set(targetId, Date.now() + 60_000)
     this.state.players.splice(idx, 1)
+    this.transferHostIfNeeded(targetId)
 
-    const targetConn = [...this.getConnections()].find((c) => c.id === targetId)
+    const targetConn =
+      this.getConnection(targetId) ??
+      [...this.getConnections()].find((c) => c.id === targetId)
     if (targetConn) {
       // Deliver KICKED first so the client can close permanently (server-initiated
       // close alone makes PartySocket auto-reconnect and re-JOIN the lobby).
-      this.send(targetConn, {
-        type: 'KICKED',
-        reason: 'You were removed from the lobby by the host',
-      })
+      try {
+        this.send(targetConn, {
+          type: 'KICKED',
+          reason: 'You were removed from the lobby by the host',
+        })
+      } catch {
+        /* ignore */
+      }
       setTimeout(() => {
         try {
           targetConn.close(1000, 'kicked')
         } catch {
           /* ignore */
         }
-      }, 150)
+      }, 50)
     }
 
     this.touchActivity()
