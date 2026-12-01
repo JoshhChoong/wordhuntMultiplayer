@@ -121,14 +121,6 @@ export function EliminationHud() {
             ))}
           </span>
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
-            Room
-          </p>
-          <p className="font-code text-lg uppercase leading-none text-ink sm:text-xl">
-            {state.code}
-          </p>
-        </div>
       </div>
 
       <div className="h-1.5 overflow-hidden rounded-full bg-ink/10">
