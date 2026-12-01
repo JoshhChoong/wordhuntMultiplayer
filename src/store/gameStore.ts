@@ -137,6 +137,39 @@ function clearConnectTimer() {
   }
 }
 
+/** Permanently leave a room (kick / idle / forced). Stops PartySocket reconnect+rejoin. */
+function forceLeaveRoom(
+  error: string,
+  socket?: PartySocket | null,
+) {
+  connectGeneration++
+  clearConnectTimer()
+  clearRoomFromUrl()
+  const active = socket ?? useGameStore.getState().socket
+  if (active) {
+    try {
+      // Client-initiated close stops ReconnectingWebSocket retries
+      active.close()
+    } catch {
+      /* ignore */
+    }
+  }
+  useGameStore.setState({
+    error,
+    connecting: false,
+    connected: false,
+    screen: 'home',
+    socket: null,
+    state: null,
+    boardSnapshots: [],
+    yourId: null,
+    roomCode: null,
+    scorePops: [],
+    chat: [],
+    lastWordResult: null,
+  })
+}
+
 export const useGameStore = create<GameStore>((set, get) => ({
   displayName: loadName(),
   setDisplayName: (name) => {
@@ -289,6 +322,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const youInRoom = next.players.some((p) => p.id === msg.yourId)
         // onConnect sends a snapshot before JOIN — ignore until we're in the roster
         if (!youInRoom) {
+          const prevState = get().state
+          const wasInRoom = Boolean(
+            prevState?.players.some((p) => p.id === msg.yourId),
+          )
+          // Host kicked us: roster dropped us while we still thought we were in
+          if (wasInRoom) {
+            forceLeaveRoom(
+              'You were removed from the lobby by the host',
+              socket,
+            )
+            return
+          }
           set({
             yourId: msg.yourId,
             connected: true,
@@ -414,27 +459,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
           lastWordResult: null,
         })
       } else if (msg.type === 'KICKED') {
-        clearConnectTimer()
-        clearRoomFromUrl()
-        try {
-          socket.close()
-        } catch {
-          /* ignore */
-        }
-        set({
-          error: msg.reason || 'You were removed from the lobby by the host',
-          connecting: false,
-          connected: false,
-          screen: 'home',
-          socket: null,
-          state: null,
-          boardSnapshots: [],
-          yourId: null,
-          roomCode: null,
-          scorePops: [],
-          chat: [],
-          lastWordResult: null,
-        })
+        forceLeaveRoom(
+          msg.reason || 'You were removed from the lobby by the host',
+          socket,
+        )
       } else if (msg.type === 'ERROR') {
         const youId = get().yourId
         const joined = Boolean(
@@ -467,28 +495,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.addEventListener('close', (event) => {
       if (gen !== connectGeneration) return
       if (get().socket !== socket) return
+      const reason = event.reason ?? ''
       const idleClose =
-        event.reason === 'idle' ||
-        /timed out|idle/i.test(event.reason ?? '')
+        reason === 'idle' || /timed out|idle/i.test(reason)
+      const kickedClose = reason === 'kicked' || /kicked/i.test(reason)
+      // Server close otherwise triggers PartySocket auto-reconnect + re-JOIN
+      if (kickedClose && get().screen !== 'home') {
+        forceLeaveRoom(
+          'You were removed from the lobby by the host',
+          socket,
+        )
+        return
+      }
       // ROOM_CLOSED usually arrives first; if the socket drops as idle alone, still send home
       if (idleClose && get().screen !== 'home') {
-        clearConnectTimer()
-        clearRoomFromUrl()
-        set({
-          error:
-            'Lobby timed out — no activity for 5 minutes. Create or join a new lobby.',
-          connecting: false,
-          connected: false,
-          screen: 'home',
-          socket: null,
-          state: null,
-          boardSnapshots: [],
-          yourId: null,
-          roomCode: null,
-          scorePops: [],
-          chat: [],
-          lastWordResult: null,
-        })
+        forceLeaveRoom(
+          'Lobby timed out — no activity for 5 minutes. Create or join a new lobby.',
+          socket,
+        )
         return
       }
       set({ connected: false, connecting: false })
@@ -570,7 +594,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     get().send({ type: 'SET_PRIVATE', isPrivate })
   },
   kickPlayer: (playerId) => {
-    get().send({ type: 'KICK', playerId })
+    const ok = get().send({ type: 'KICK', playerId })
+    if (!ok) set({ error: "Not connected — can't kick" })
   },
 
   sendChat: (text) => {

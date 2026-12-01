@@ -178,10 +178,6 @@ export function MatchResults() {
     ? sortWordsLongestFirst(activeBoard.missedWords).slice(0, 60)
     : []
 
-  const eliminated = activeBoard?.eliminatedPlayerId
-    ? state.players.find((p) => p.id === activeBoard.eliminatedPlayerId)
-    : null
-
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
       <header className="text-center">
@@ -255,12 +251,6 @@ export function MatchResults() {
                 )
               })}
             </div>
-            <p className="mt-2 text-center text-[11px] text-ink/40">
-              {boards.length > 1
-                ? 'Swipe or tap to switch boards'
-                : `Board ${safeIndex + 1}`}
-              {eliminated ? ` · Eliminated: ${eliminated.name}` : ''}
-            </p>
           </nav>
 
           <section>

@@ -796,15 +796,19 @@ export class WordHuntRoom extends Server<Env> {
 
     const targetConn = [...this.getConnections()].find((c) => c.id === targetId)
     if (targetConn) {
+      // Deliver KICKED first so the client can close permanently (server-initiated
+      // close alone makes PartySocket auto-reconnect and re-JOIN the lobby).
       this.send(targetConn, {
         type: 'KICKED',
         reason: 'You were removed from the lobby by the host',
       })
-      try {
-        targetConn.close(1000, 'kicked')
-      } catch {
-        /* ignore */
-      }
+      setTimeout(() => {
+        try {
+          targetConn.close(1000, 'kicked')
+        } catch {
+          /* ignore */
+        }
+      }, 150)
     }
 
     this.touchActivity()
