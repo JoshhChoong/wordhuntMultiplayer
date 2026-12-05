@@ -21,10 +21,10 @@ import type {
 } from '../src/shared/types'
 import { shouldCloseIdleLobby } from '../src/shared/idleLobby'
 import {
-  pruneOpenLobbies,
-  removeOpenLobby,
-  upsertOpenLobby,
-  type OpenLobbyInfo,
+  pruneLobbies,
+  removeLobby,
+  upsertLobby,
+  type LobbyInfo,
 } from '../src/shared/lobbyDirectory'
 import {
   COUNTDOWN_MS,
@@ -44,13 +44,13 @@ const LOBBY_CORS: HeadersInit = {
   'Access-Control-Allow-Headers': 'Content-Type',
 }
 
-/** Global registry of joinable rooms (any phase, has players, not private). */
+/** Global registry of joinable rooms (any phase, has players). */
 export class LobbyDirectory extends DurableObject<Env> {
-  private async read(): Promise<OpenLobbyInfo[]> {
-    return (await this.ctx.storage.get<OpenLobbyInfo[]>('lobbies')) ?? []
+  private async read(): Promise<LobbyInfo[]> {
+    return (await this.ctx.storage.get<LobbyInfo[]>('lobbies')) ?? []
   }
 
-  private async write(list: OpenLobbyInfo[]) {
+  private async write(list: LobbyInfo[]) {
     await this.ctx.storage.put('lobbies', list)
   }
 
@@ -60,7 +60,7 @@ export class LobbyDirectory extends DurableObject<Env> {
     }
 
     if (request.method === 'GET') {
-      const list = pruneOpenLobbies(await this.read())
+      const list = pruneLobbies(await this.read())
       await this.write(list)
       return Response.json(
         { lobbies: list },
@@ -74,7 +74,7 @@ export class LobbyDirectory extends DurableObject<Env> {
         code?: string
         hostName?: string
         playerCount?: number
-        phase?: OpenLobbyInfo['phase']
+        phase?: LobbyInfo['phase']
       }
       try {
         body = (await request.json()) as typeof body
@@ -94,12 +94,12 @@ export class LobbyDirectory extends DurableObject<Env> {
           { status: 400, headers: LOBBY_CORS },
         )
       }
-      let list = pruneOpenLobbies(await this.read())
+      let list = pruneLobbies(await this.read())
       if (body.action === 'remove') {
-        list = removeOpenLobby(list, code)
+        list = removeLobby(list, code)
       } else {
         const phase = body.phase
-        list = upsertOpenLobby(list, {
+        list = upsertLobby(list, {
           code,
           hostName: String(body.hostName ?? 'Host').slice(0, 16),
           playerCount: Math.max(0, Math.floor(Number(body.playerCount) || 0)),
@@ -150,7 +150,6 @@ export class WordHuntRoom extends Server<Env> {
       this.state.code = code
       if (!Array.isArray(this.state.chat)) this.state.chat = []
       if (!Array.isArray(this.state.roundHistory)) this.state.roundHistory = []
-      if (typeof this.state.isPrivate !== 'boolean') this.state.isPrivate = false
       return
     }
     this.state = this.emptyLobby(code)
@@ -168,7 +167,6 @@ export class WordHuntRoom extends Server<Env> {
       countdownEndsAt: 0,
       boardWordsFound: [],
       allPossibleWords: [],
-      isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
       roundHistory: [],
@@ -303,14 +301,13 @@ export class WordHuntRoom extends Server<Env> {
     void this.syncLobbyDirectory()
   }
 
-  /** Publish joinable rooms to the global directory (any phase, if not private). */
+  /** Publish joinable rooms to the global directory (any phase with players). */
   private async syncLobbyDirectory() {
     try {
       const stub = this.env.LobbyDirectory.get(
         this.env.LobbyDirectory.idFromName('global'),
       )
-      const joinable =
-        this.state.players.length > 0 && !this.state.isPrivate
+      const joinable = this.state.players.length > 0
       const host =
         this.state.players.find((p) => p.id === this.state.hostId)?.name ??
         this.state.players[0]?.name ??
@@ -400,9 +397,6 @@ export class WordHuntRoom extends Server<Env> {
           break
         case 'PLAY_AGAIN':
           this.handlePlayAgain(conn)
-          break
-        case 'SET_PRIVATE':
-          this.handleSetPrivate(conn, msg.isPrivate)
           break
         case 'KICK':
           this.handleKick(conn, msg.playerId)
@@ -818,23 +812,12 @@ export class WordHuntRoom extends Server<Env> {
         status: 'active' as const,
         eliminatedAtWave: undefined,
       }))
-    const isPrivate = this.state.isPrivate ?? false
     const chat = this.state.chat ?? []
     this.state = this.emptyLobby(this.state.code)
     this.state.hostId = live.has(conn.id) ? conn.id : (players[0]?.id ?? '')
     this.state.players = players
-    this.state.isPrivate = isPrivate
     this.state.chat = chat
     this.currentBoardFound.clear()
-    this.touchActivity()
-    this.broadcastState()
-    void this.syncLobbyDirectory()
-  }
-
-  private handleSetPrivate(conn: Connection, isPrivate: boolean) {
-    if (conn.id !== this.state.hostId) return
-    if (this.state.phase !== 'lobby') return
-    this.state.isPrivate = Boolean(isPrivate)
     this.touchActivity()
     this.broadcastState()
     void this.syncLobbyDirectory()

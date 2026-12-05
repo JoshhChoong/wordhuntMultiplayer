@@ -53,8 +53,6 @@ export interface RoomState {
   boardWordsFound: string[]
   /** All valid words on the current board (sent at end for solver recap) */
   allPossibleWords: string[]
-  /** When true, lobby is hidden from the open-lobbies list (code-only join) */
-  isPrivate: boolean
   winnerId: string | null
   /** Accumulated missed words across boards for final recap */
   missedWordsRecap: string[]
@@ -78,7 +76,6 @@ export type ClientMessage =
   | { type: 'START_MATCH' }
   | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
   | { type: 'PLAY_AGAIN' }
-  | { type: 'SET_PRIVATE'; isPrivate: boolean }
   | { type: 'CHAT'; text: string }
   | { type: 'KICK'; playerId: string }
   /** Explicit leave — don't rely only on websocket close (tab close / Leave button) */

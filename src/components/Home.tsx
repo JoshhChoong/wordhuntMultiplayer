@@ -7,8 +7,8 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
-import { fetchOpenLobbies } from '../lib/lobbiesApi'
-import type { OpenLobbyInfo } from '../shared/lobbyDirectory'
+import { fetchLobbies } from '../lib/lobbiesApi'
+import type { LobbyInfo } from '../shared/lobbyDirectory'
 import { useGameStore } from '../store/gameStore'
 
 const CODE_LEN = 4
@@ -49,7 +49,7 @@ export function Home() {
   )
   const [nameError, setNameError] = useState(false)
   const [showLobbies, setShowLobbies] = useState(false)
-  const [lobbies, setLobbies] = useState<OpenLobbyInfo[]>([])
+  const [lobbies, setLobbies] = useState<LobbyInfo[]>([])
   const [lobbiesLoading, setLobbiesLoading] = useState(false)
   const [lobbiesError, setLobbiesError] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement | null>(null)
@@ -67,10 +67,10 @@ export function Home() {
     setLobbiesLoading(true)
     setLobbiesError(null)
     try {
-      const list = await fetchOpenLobbies()
+      const list = await fetchLobbies()
       setLobbies(list)
     } catch {
-      setLobbiesError('Could not load open lobbies')
+      setLobbiesError('Could not load lobbies')
       setLobbies([])
     } finally {
       setLobbiesLoading(false)
@@ -298,14 +298,14 @@ export function Home() {
             className="min-h-11 rounded-xl border border-ink/15 bg-white/60 px-4 text-sm font-semibold text-ink hover:bg-white"
             aria-expanded={showLobbies}
           >
-            {showLobbies ? 'Hide open lobbies' : 'View open lobbies'}
+            {showLobbies ? 'Hide lobbies' : 'View lobbies'}
           </button>
 
           {showLobbies && (
             <div className="rounded-xl border border-ink/10 bg-white/50 p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-widest text-ink/45">
-                  Open lobbies
+                  Lobbies
                 </p>
                 <button
                   type="button"
@@ -322,7 +322,7 @@ export function Home() {
                 </p>
               )}
               {!lobbiesError && !lobbiesLoading && lobbies.length === 0 && (
-                <p className="text-sm text-ink/50">No open lobbies right now.</p>
+                <p className="text-sm text-ink/50">No lobbies right now.</p>
               )}
               {lobbies.length > 0 && (
                 <ul className="flex flex-col gap-2">

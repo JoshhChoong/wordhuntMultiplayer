@@ -1,4 +1,4 @@
-import type { OpenLobbyInfo } from '../shared/lobbyDirectory'
+import type { LobbyInfo } from '../shared/lobbyDirectory'
 import { resolvePartyHost } from './partyHost'
 
 function partyHttpBase(): string | null {
@@ -10,7 +10,7 @@ function partyHttpBase(): string | null {
   return `${secure ? 'https' : 'http'}://${host}`
 }
 
-export async function fetchOpenLobbies(): Promise<OpenLobbyInfo[]> {
+export async function fetchLobbies(): Promise<LobbyInfo[]> {
   const base = partyHttpBase()
   if (!base) return []
   const res = await fetch(`${base}/lobbies`, {
@@ -18,6 +18,6 @@ export async function fetchOpenLobbies(): Promise<OpenLobbyInfo[]> {
     headers: { Accept: 'application/json' },
   })
   if (!res.ok) throw new Error('Could not load lobbies')
-  const data = (await res.json()) as { lobbies?: OpenLobbyInfo[] }
+  const data = (await res.json()) as { lobbies?: LobbyInfo[] }
   return Array.isArray(data.lobbies) ? data.lobbies : []
 }

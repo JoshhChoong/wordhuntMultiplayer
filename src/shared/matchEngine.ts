@@ -42,7 +42,6 @@ export class MatchEngine {
       countdownEndsAt: 0,
       boardWordsFound: [],
       allPossibleWords: [],
-      isPrivate: false,
       winnerId: null,
       missedWordsRecap: [],
       roundHistory: [],
@@ -260,7 +259,6 @@ export class MatchEngine {
     const players = this.state.players.map((p) =>
       createPlayer({ id: p.id, name: p.name }),
     )
-    const isPrivate = this.state.isPrivate ?? false
     const code = this.state.code
     const chat = this.state.chat ?? []
     this.state = {
@@ -274,7 +272,6 @@ export class MatchEngine {
       countdownEndsAt: 0,
       boardWordsFound: [],
       allPossibleWords: [],
-      isPrivate,
       winnerId: null,
       missedWordsRecap: [],
       roundHistory: [],

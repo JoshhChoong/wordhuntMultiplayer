@@ -96,7 +96,6 @@ interface GameStore {
   startMatch: () => void
   submitWord: (word: string, path: TileCoord[]) => void
   playAgain: () => void
-  setPrivate: (isPrivate: boolean) => void
   kickPlayer: (playerId: string) => void
   sendChat: (text: string) => void
   copyInviteLink: () => Promise<void>
@@ -639,9 +638,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
   playAgain: () => {
     get().send({ type: 'PLAY_AGAIN' })
-  },
-  setPrivate: (isPrivate) => {
-    get().send({ type: 'SET_PRIVATE', isPrivate })
   },
   kickPlayer: (playerId) => {
     const ok = get().send({ type: 'KICK', playerId })

@@ -10,7 +10,6 @@ export function Lobby() {
   const connecting = useGameStore((s) => s.connecting)
   const startMatch = useGameStore((s) => s.startMatch)
   const copyInviteLink = useGameStore((s) => s.copyInviteLink)
-  const setPrivate = useGameStore((s) => s.setPrivate)
   const kickPlayer = useGameStore((s) => s.kickPlayer)
   const goHome = useGameStore((s) => s.goHome)
   const retryConnect = useGameStore((s) => s.retryConnect)
@@ -119,7 +118,6 @@ export function Lobby() {
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
           Players ({state.players.length}/{MAX_PLAYERS})
-          {state.isPrivate ? ' · Private' : ''}
         </h2>
         <ul className="flex flex-col gap-2">
           {state.players.map((p) => {
@@ -161,29 +159,6 @@ export function Lobby() {
       </section>
 
       <LobbyChat />
-
-      {isHost && (
-        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/50 px-4 py-3 text-sm text-ink">
-          <span className="min-w-0">
-            <span className="block font-medium">Private lobby</span>
-            <span className="block text-xs text-ink/50">
-              Hidden from open lobbies — join by code only
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            className="h-5 w-5 shrink-0 accent-ember"
-            checked={Boolean(state.isPrivate)}
-            onChange={(e) => setPrivate(e.target.checked)}
-          />
-        </label>
-      )}
-
-      {!isHost && state.isPrivate && (
-        <p className="rounded-xl bg-ink/5 px-4 py-2 text-center text-xs text-ink/55">
-          Private lobby — invite others with the room code
-        </p>
-      )}
 
       <button
         type="button"
