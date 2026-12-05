@@ -263,13 +263,14 @@ export function Board() {
       : invalidWordColorCss()
     : null
 
-  // Cap the square grid so timer + standings + word strip stay in the viewport.
-  const boardMax = 'min(100%, 24rem, calc(100svh - 18rem))'
+  // Largest square that fits the space the match layout leaves (its size
+  // container), after the 4.5rem word strip above the grid.
+  const boardSize = 'min(100cqw, 24rem, 100cqh - 4.5rem)'
 
   return (
     <div
-      className="relative mx-auto w-full"
-      style={{ maxWidth: boardMax }}
+      className="relative mx-auto w-full max-w-[24rem]"
+      style={{ width: boardSize }}
     >
       {/* Fixed-height word strip — never grows/shrinks with feedback */}
       <div className="relative mb-2 h-16 shrink-0 overflow-hidden">

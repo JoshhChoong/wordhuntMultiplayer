@@ -34,7 +34,7 @@ export function Lobby() {
 
   if (!state) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+      <div className="mx-auto flex min-h-(--app-height) max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
         <p className="text-ink/70">
           {connecting
             ? connected
@@ -83,7 +83,7 @@ export function Lobby() {
   const canStart = isHost && state.players.length >= 2
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10">
+    <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10">
       <div className="flex items-start justify-between gap-4">
         <button
           type="button"

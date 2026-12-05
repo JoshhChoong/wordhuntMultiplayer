@@ -124,8 +124,8 @@ export function EliminationHud() {
 
   return (
     // overflow-x clip: absolute +N chips must never create a page scrollbar (that shifts the grid)
-    <div className="relative mx-auto w-full max-w-lg overflow-x-clip space-y-2 sm:space-y-3">
-      <div className="flex h-[3.25rem] items-center gap-2 sm:h-14 sm:gap-3">
+    <div className="relative mx-auto flex min-h-0 w-full max-w-lg flex-col gap-2 overflow-x-clip sm:gap-3">
+      <div className="flex h-[3.25rem] shrink-0 items-center gap-2 sm:h-14 sm:gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
             {isCountdown ? 'Get ready' : `Wave ${state.wave}`}
@@ -154,7 +154,7 @@ export function EliminationHud() {
         </div>
       </div>
 
-      <div className="h-1.5 overflow-hidden rounded-full bg-ink/10">
+      <div className="h-1.5 shrink-0 overflow-hidden rounded-full bg-ink/10">
         <div
           className={`h-full rounded-full transition-[width] duration-100 ${
             inDangerZone ? 'bg-danger' : 'bg-ember'
@@ -163,7 +163,7 @@ export function EliminationHud() {
         />
       </div>
 
-      <div className="relative flex h-8 items-center gap-2 overflow-hidden">
+      <div className="relative flex h-8 shrink-0 items-center gap-2 overflow-hidden">
         {dangerId && !isCountdown ? (
           <p
             className={`truncate text-xs sm:text-sm ${
@@ -180,8 +180,9 @@ export function EliminationHud() {
         )}
       </div>
 
-      {/* Always visible; scroll on short phones so the wave timer stays on screen */}
-      <ul className="flex max-h-[min(36svh,12.5rem)] flex-col gap-1 overflow-x-clip overflow-y-auto sm:max-h-none">
+      {/* Always visible; on a screen too short for every row it scrolls, so the
+          wave timer and the board both stay on screen */}
+      <ul className="flex min-h-9 flex-col gap-1 overflow-x-clip overflow-y-auto">
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
           const selfPulse = p.id === yourId ? youDangerPulse : null
@@ -198,7 +199,7 @@ export function EliminationHud() {
           return (
             <li
               key={wordFlash ? `${p.id}-${wordFlash.id}` : p.id}
-              className={`relative flex h-9 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
+              className={`relative flex h-9 shrink-0 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
                 flashClass
                   ? flashClass
                   : selfPulse === 'urgent'

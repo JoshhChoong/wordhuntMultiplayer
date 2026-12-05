@@ -13,6 +13,10 @@
   --color-tile: #faf7f0;
 }
 
+/* Wide but not tall (laptops, landscape phones and tablets): too short to stack
+   the standings above the board, so the match screen puts them side by side */
+@custom-variant short (@media (orientation: landscape) and (max-height: 820px));
+
 @layer base {
   html {
     /* Fill notch / home-indicator devices */
@@ -28,15 +32,17 @@
     min-height: -webkit-fill-available;
   }
 
+  :root {
+    /* Screen height left for a page once the notch / home-indicator insets are taken out */
+    --app-height: calc(
+      100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+  }
+
   #root {
-    /* border-box so safe-area padding is INSIDE 100dvh — otherwise the match
-       HUD (timer) scrolls/clips under the notch on iPhone */
+    /* border-box keeps the safe-area padding inside the screen height, so a page
+       that is --app-height tall never scrolls under the notch on iPhone */
     box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    height: 100dvh;
-    height: -webkit-fill-available;
     /* Notch / home-indicator insets without fighting component padding */
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
       env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);

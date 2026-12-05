@@ -14,20 +14,24 @@ function MatchView() {
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-4 sm:px-4 sm:py-6">
-      <div className="relative z-10 shrink-0 overflow-x-clip">
+    // Exactly one screen tall and never scrolls: the board takes whatever room the
+    // standings leave, and once it is at its minimum the standings list scrolls
+    <div className="mx-auto flex h-(--app-height) max-w-lg flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-4 sm:px-4 sm:py-6 short:max-w-3xl short:flex-row short:items-center short:gap-6 short:py-3">
+      <div className="relative z-10 flex min-h-0 flex-col overflow-x-clip short:max-h-full short:w-[min(20rem,42%)] short:shrink-0">
         <EliminationHud />
       </div>
-      {phase === 'countdown' ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center py-10">
-          <p className="font-display text-5xl text-ember sm:text-6xl">Ready</p>
-          <p className="mt-2 text-ink/60">Board drops in…</p>
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-x-clip pt-1 pb-1">
+      {/* A size container, so the board can measure the room it has (see Board).
+          Stacked, it keeps room for the word strip plus a 14rem board. */}
+      <div className="flex shrink-0 grow basis-[19rem] flex-col items-center justify-center py-1 [container-type:size] short:min-w-0 short:basis-0 short:self-stretch">
+        {phase === 'countdown' ? (
+          <>
+            <p className="font-display text-5xl text-ember sm:text-6xl">Ready</p>
+            <p className="mt-2 text-ink/60">Board drops in…</p>
+          </>
+        ) : (
           <Board />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
@@ -37,9 +41,7 @@ export default function App() {
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col">
-        {screen === 'home' ? <Home /> : screen === 'lobby' ? <Lobby /> : <MatchView />}
-      </div>
+      {screen === 'home' ? <Home /> : screen === 'lobby' ? <Lobby /> : <MatchView />}
       <Analytics />
     </>
   )
