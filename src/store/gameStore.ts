@@ -9,6 +9,8 @@ import type {
   TileCoord,
 } from '../shared/types'
 import { partyHostMissingMessage, resolvePartyHost } from '../lib/partyHost'
+import { isPlayableWord, preloadWordBank } from '../lib/wordBank'
+import { scoreWord } from '../shared/scoring'
 import {
   playElimination,
   playVictory,
@@ -119,6 +121,36 @@ function randomRoomCode(avoid?: string | null): string {
 
 let connectGeneration = 0
 let connectTimer: ReturnType<typeof setTimeout> | null = null
+
+/** Words scored locally this match, so a repeat is caught before the server's state arrives */
+const acceptedWords = new Set<string>()
+/** Accepted words still waiting for the server's WORD_RESULT */
+const unconfirmedWords = new Set<string>()
+
+function forgetLocalWords() {
+  acceptedWords.clear()
+  unconfirmedWords.clear()
+}
+
+/** Show the result toast and play its sound. */
+function showWordResult(result: {
+  ok: boolean
+  word: string
+  points?: number
+  reason?: string
+}) {
+  useGameStore.setState({
+    lastWordResult: {
+      ok: result.ok,
+      word: result.word,
+      points: result.points,
+      reason: result.reason,
+      nonce: Date.now() + Math.random(),
+    },
+  })
+  if (result.ok && result.points != null) playWordSuccess(result.points)
+  else playWordFail()
+}
 
 function clearConnectTimer() {
   if (connectTimer) {
@@ -411,6 +443,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           (next.phase === 'playing' &&
             prevState != null &&
             prevState.phase !== 'playing')
+        if (resetMatchFx) forgetLocalWords()
         // Clear word toast on wave change so it doesn't overlap the new-board banner
         const waveAdvanced =
           prevState != null &&
@@ -439,17 +472,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
               : {}),
         })
       } else if (msg.type === 'WORD_RESULT') {
-        set({
-          lastWordResult: {
-            ok: msg.ok,
-            word: msg.word,
-            points: msg.points,
-            reason: msg.reason,
-            nonce: Date.now() + Math.random(),
-          },
-        })
-        if (msg.ok && msg.points != null) playWordSuccess(msg.points)
-        else playWordFail()
+        // A word judged locally already showed its result; only a server rejection is news
+        if (unconfirmedWords.delete(msg.word)) {
+          if (msg.ok) return
+          acceptedWords.delete(msg.word)
+        }
+        showWordResult(msg)
       } else if (msg.type === 'SCORE_POP') {
         const pop: ScorePop = {
           id: `${msg.playerId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -584,6 +612,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     })
 
     setRoomInUrl(roomCode)
+    forgetLocalWords()
+    // No-op once loaded; retries here if the first download failed
+    preloadWordBank()
 
     set({
       socket,
@@ -634,7 +665,33 @@ export const useGameStore = create<GameStore>((set, get) => ({
     get().send({ type: 'START_MATCH' })
   },
   submitWord: (word, path) => {
-    get().send({ type: 'SUBMIT_WORD', word, path })
+    const { state, yourId } = get()
+    const you = state?.players.find((p) => p.id === yourId)
+    const playable = isPlayableWord(word)
+    // Without the word bank in memory (or outside live play) the server judges, as before
+    if (
+      playable === null ||
+      state?.phase !== 'playing' ||
+      you?.status !== 'active'
+    ) {
+      get().send({ type: 'SUBMIT_WORD', word, path })
+      return
+    }
+
+    // Judge on this device so the result shows the instant the finger lifts
+    if (!playable) {
+      showWordResult({ ok: false, word, reason: 'Not a word' })
+      return
+    }
+    if (acceptedWords.has(word) || you.wordsFound.includes(word)) {
+      showWordResult({ ok: false, word, reason: 'Already found' })
+      return
+    }
+    // The server still validates and owns the score; it only answers back visibly if it disagrees
+    if (!get().send({ type: 'SUBMIT_WORD', word, path })) return
+    acceptedWords.add(word)
+    unconfirmedWords.add(word)
+    showWordResult({ ok: true, word, points: scoreWord(word) })
   },
   playAgain: () => {
     get().send({ type: 'PLAY_AGAIN' })

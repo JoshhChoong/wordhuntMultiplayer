@@ -8,6 +8,7 @@
     "dev:client": "vite --host",
     "dev:party": "wrangler dev",
     "build": "tsc --noEmit && vite build",
+    "build:wordbank": "node scripts/build-wordbank.mjs",
     "preview": "vite preview",
     "deploy": "wrangler deploy",
     "deploy:party": "wrangler deploy",

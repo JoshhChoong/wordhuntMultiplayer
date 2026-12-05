@@ -3,6 +3,7 @@ import {
   useGameStore,
   type BoardSnapshot,
 } from '../store/gameStore'
+import { useDefinition } from '../lib/wordBank'
 import { scoreWord } from '../shared/scoring'
 import { findWordPath } from '../shared/trie'
 import type { PlayerState, RoundRecap, RoomState } from '../shared/types'
@@ -132,6 +133,8 @@ export function MatchResults() {
     if (!activeBoard || !previewWord) return null
     return findWordPath(activeBoard.board, previewWord)
   }, [activeBoard, previewWord])
+  const shownWord = previewWord && previewPath ? previewWord : null
+  const shownDefinition = useDefinition(shownWord)
 
   if (!state || state.phase !== 'finished') return null
 
@@ -367,14 +370,28 @@ export function MatchResults() {
               <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
                 <MiniBoard
                   board={activeBoard.board}
-                  path={previewWord && previewPath ? previewPath : null}
-                  word={previewWord && previewPath ? previewWord : undefined}
+                  path={shownWord ? previewPath : null}
+                  word={shownWord ?? undefined}
                 />
-                <p className="max-w-[12rem] text-center text-xs text-ink/45 sm:pt-6 sm:text-left">
-                  {previewWord && previewPath
-                    ? `${previewWord.toUpperCase()} path on this board`
-                    : 'Select a found or missed word to highlight its path.'}
-                </p>
+                {/* Fixed height on phones so picking a word never shifts the lists below */}
+                <div className="h-24 w-full overflow-y-auto text-center sm:h-auto sm:max-h-44 sm:w-56 sm:text-left">
+                  {shownWord ? (
+                    <>
+                      <p className="font-display text-base font-semibold uppercase tracking-wide text-ink">
+                        {shownWord}
+                      </p>
+                      {shownDefinition && (
+                        <p className="mt-1 text-xs text-ink/60">
+                          {shownDefinition}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-xs text-ink/45">
+                      Select a found or missed word to highlight its path.
+                    </p>
+                  )}
+                </div>
               </div>
             </section>
           )}

@@ -32,13 +32,6 @@ export function MiniBoard({
 
   return (
     <div className="w-full max-w-[11rem]">
-      {/* Fixed chrome so hover/select never resizes the preview card */}
-      <p
-        className="mb-1.5 h-5 truncate text-center font-display text-sm font-semibold uppercase tracking-wide"
-        style={highlight ? { color: highlight.background } : undefined}
-      >
-        {word || '\u00a0'}
-      </p>
       <div className="relative aspect-square w-full">
         {/* Path drawn under tiles so letters stay legible */}
         {points && (
@@ -86,6 +79,7 @@ export function MiniBoard({
           )}
         </div>
       </div>
+      {/* Fixed height so selecting a word never resizes the preview card */}
       <p className="mt-1.5 h-4 text-center text-[10px] text-ink/45">{status}</p>
     </div>
   )

@@ -2,7 +2,6 @@ import { DICTIONARY } from './dictionary'
 import { scoreWord } from './scoring'
 import { MIN_BOARD_WORDS } from './types'
 import type { TileCoord } from './types'
-import { isAcceptableDictionaryWord } from './wordBankCriteria'
 
 export { scoreWord }
 
@@ -226,19 +225,10 @@ export class Trie {
 
 let cachedTrie: Trie | null = null
 
-/** Reset cached trie (tests that swap dictionary criteria). */
-export function clearDictionaryTrieCache(): void {
-  cachedTrie = null
-}
-
 export function getDictionaryTrie(): Trie {
   if (cachedTrie) return cachedTrie
   const trie = new Trie()
-  for (const w of DICTIONARY) {
-    // Defense in depth: DICTIONARY is pre-filtered, but keep the gate here too.
-    if (!isAcceptableDictionaryWord(w)) continue
-    trie.insert(w)
-  }
+  for (const w of DICTIONARY) trie.insert(w)
   cachedTrie = trie
   return trie
 }

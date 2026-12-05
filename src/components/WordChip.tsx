@@ -34,8 +34,14 @@ export function WordChip({
       style={style}
       title={`+${scoreWord(word)} · show path`}
       aria-pressed={active}
-      onMouseEnter={() => onHighlight?.(word)}
-      onFocus={() => onHighlight?.(word)}
+      // Preview on mouse hover and keyboard focus only: a tap also fires hover and
+      // focus before its click, which would select the word and then toggle it off
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') onHighlight?.(word)
+      }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) onHighlight?.(word)
+      }}
       onClick={() => onHighlight?.(active ? null : word)}
     >
       {word}
