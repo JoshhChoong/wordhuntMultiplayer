@@ -103,26 +103,6 @@ export function Lobby() {
         </div>
       </div>
 
-      <div
-        className={`rounded-xl px-4 py-3 ${
-          hasHost ? 'bg-ember/15' : 'bg-danger/10'
-        }`}
-      >
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-ink/45">
-          Room host
-        </p>
-        {hasHost ? (
-          <p className="mt-1 font-display text-2xl text-ember">
-            {host!.name}
-            {host!.id === yourId ? ' · you' : ''}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm font-semibold text-danger">
-            No host detected
-          </p>
-        )}
-      </div>
-
       <button
         type="button"
         onClick={() => void onCopyInvite()}

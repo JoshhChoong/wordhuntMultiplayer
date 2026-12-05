@@ -24,7 +24,7 @@ function MatchView() {
           <p className="mt-2 text-ink/60">Board drops in…</p>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-start overflow-x-clip pt-1 pb-1">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-x-clip pt-1 pb-1">
           <Board />
         </div>
       )}

@@ -24,7 +24,6 @@ export function EliminationHud() {
     state?.phase === 'playing' || state?.phase === 'countdown'
   const now = useNow(!!ticking)
   const [lastTickSec, setLastTickSec] = useState<number | null>(null)
-  const [standingsOpen, setStandingsOpen] = useState(false)
 
   const isCountdown = state?.phase === 'countdown'
   const endsAt = isCountdown ? state?.countdownEndsAt ?? 0 : state?.waveEndsAt ?? 0
@@ -147,7 +146,7 @@ export function EliminationHud() {
         />
       </div>
 
-      <div className="relative flex h-8 items-center justify-between gap-2 overflow-hidden">
+      <div className="relative flex h-8 items-center gap-2 overflow-hidden">
         {dangerId && !isCountdown ? (
           <p
             className={`truncate text-xs sm:text-sm ${
@@ -162,23 +161,10 @@ export function EliminationHud() {
             {state.players.filter((p) => p.status === 'active').length} alive
           </p>
         )}
-        <button
-          type="button"
-          className="relative z-10 min-h-9 rounded-lg px-2 text-xs font-semibold text-ink/60 underline-offset-2 hover:underline sm:hidden"
-          onClick={() => setStandingsOpen((o) => !o)}
-          aria-expanded={standingsOpen}
-        >
-          {standingsOpen ? 'Hide scores' : 'Scores'}
-        </button>
       </div>
 
-      <ul
-        className={`z-20 flex-col gap-1 overflow-x-clip ${
-          standingsOpen
-            ? 'absolute left-0 right-0 top-full mt-1 flex rounded-xl bg-cream/95 p-2 shadow-lg ring-1 ring-ink/10'
-            : 'hidden'
-        } sm:static sm:mt-0 sm:flex sm:bg-transparent sm:p-0 sm:shadow-none sm:ring-0`}
-      >
+      {/* Always visible — including mobile — so live score tracking stays on screen */}
+      <ul className="flex flex-col gap-1 overflow-x-clip">
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
           const selfPulse = p.id === yourId ? youDangerPulse : null
@@ -217,7 +203,7 @@ export function EliminationHud() {
                 {isDanger && p.status === 'active' ? ' ⚠' : ''}
               </span>
               {/* Overlay chips inside the fixed-height row — cannot resize the row or page */}
-              <span className="pointer-events-none absolute inset-y-0 right-12 hidden items-center gap-1 sm:flex">
+              <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center gap-1">
                 {pops.slice(-2).map((pop) => (
                   <ScorePopBubble
                     key={pop.id}

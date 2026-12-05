@@ -409,6 +409,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
           (next.phase === 'playing' &&
             prevState != null &&
             prevState.phase !== 'playing')
+        // Clear word toast on wave change so it doesn't overlap the new-board banner
+        const waveAdvanced =
+          prevState != null &&
+          next.phase === 'playing' &&
+          prevState.phase === 'playing' &&
+          next.wave > prevState.wave
 
         set({
           state: next,
@@ -422,7 +428,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
           connected: true,
           ...(resetMatchFx
             ? { lastWordResult: null, scorePops: [] }
-            : {}),
+            : waveAdvanced
+              ? { lastWordResult: null }
+              : {}),
         })
       } else if (msg.type === 'WORD_RESULT') {
         set({

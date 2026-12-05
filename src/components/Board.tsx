@@ -132,6 +132,8 @@ export function Board() {
     const prevWave = Number(prev.split(':')[0])
     const prevGrid = prev.slice(prev.indexOf(':') + 1)
     if (wave > prevWave && grid !== prevGrid) {
+      // New-board banner owns the strip — drop lingering word toasts so they don't stack
+      setFeedback(null)
       setBoardFlash(true)
       const t = window.setTimeout(() => setBoardFlash(false), 1600)
       return () => window.clearTimeout(t)
@@ -261,8 +263,9 @@ export function Board() {
       : invalidWordColorCss()
     : null
 
-  // svh (not dvh): stable when mobile browser chrome shows/hides after a swipe
-  const boardMax = 'min(100%, 24rem, calc(100svh - 14rem))'
+  // svh (not dvh): stable when mobile browser chrome shows/hides after a swipe.
+  // Reserve HUD + always-visible standings + word strip above the square grid.
+  const boardMax = 'min(100%, 24rem, calc(100svh - 22rem))'
 
   return (
     <div
@@ -291,7 +294,8 @@ export function Board() {
         >
           {currentWord || '\u00a0'}
         </p>
-        {feedback && (
+        {/* Mutually exclusive with boardFlash — both were absolute and overlapped */}
+        {feedback && !boardFlash && (
           <div
             key={feedback.id}
             className="word-result-toast pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
