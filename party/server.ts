@@ -358,6 +358,7 @@ export class WordHuntRoom extends Server<Env> {
       type: 'STATE_UPDATE',
       state: this.publicState(conn.id),
       yourId: conn.id,
+      serverNow: Date.now(),
     })
   }
 
@@ -926,11 +927,13 @@ export class WordHuntRoom extends Server<Env> {
   private broadcastState() {
     // Snapshot connections — DO iterators can be sensitive during join/leave
     const conns = [...this.getConnections()]
+    const serverNow = Date.now()
     for (const conn of conns) {
       this.send(conn, {
         type: 'STATE_UPDATE',
         state: this.publicState(conn.id),
         yourId: conn.id,
+        serverNow,
       })
     }
   }

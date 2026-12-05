@@ -5,11 +5,25 @@ import { WAVE_DURATION_MS } from '../shared/types'
 import { ScorePopBubble } from './ScorePopBubble'
 
 function useNow(active: boolean, interval = 100) {
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!active) return
-    const id = setInterval(() => setNow(Date.now()), interval)
-    return () => clearInterval(id)
+    const tick = () => setNow(Date.now())
+    tick()
+    const id = window.setInterval(tick, interval)
+    // iOS throttles timers in background — catch up when the tab returns
+    const onWake = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('pageshow', onWake)
+    window.addEventListener('focus', onWake)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('pageshow', onWake)
+      window.removeEventListener('focus', onWake)
+    }
   }, [active, interval])
   return now
 }
@@ -19,10 +33,13 @@ export function EliminationHud() {
   const yourId = useGameStore((s) => s.yourId)
   const scorePops = useGameStore((s) => s.scorePops)
   const pruneScorePops = useGameStore((s) => s.pruneScorePops)
+  const clockOffsetMs = useGameStore((s) => s.clockOffsetMs)
 
   const ticking =
     state?.phase === 'playing' || state?.phase === 'countdown'
-  const now = useNow(!!ticking)
+  const localNow = useNow(!!ticking)
+  // Align to server clock — phone clocks are often skewed vs Workers
+  const now = localNow + clockOffsetMs
   const [lastTickSec, setLastTickSec] = useState<number | null>(null)
 
   const isCountdown = state?.phase === 'countdown'
@@ -163,8 +180,8 @@ export function EliminationHud() {
         )}
       </div>
 
-      {/* Always visible — including mobile — so live score tracking stays on screen */}
-      <ul className="flex flex-col gap-1 overflow-x-clip">
+      {/* Always visible; scroll on short phones so the wave timer stays on screen */}
+      <ul className="flex max-h-[min(36svh,12.5rem)] flex-col gap-1 overflow-x-clip overflow-y-auto sm:max-h-none">
         {ranked.map((p) => {
           const isDanger = p.id === dangerId && p.status === 'active'
           const selfPulse = p.id === yourId ? youDangerPulse : null

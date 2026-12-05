@@ -177,6 +177,9 @@ export function MatchResults() {
   const missed = activeBoard
     ? sortWordsLongestFirst(activeBoard.missedWords).slice(0, 60)
     : []
+  const singleBoard = boards.length === 1
+  const boardLabel = (suffix: string) =>
+    singleBoard ? suffix : `Board ${safeIndex + 1} ${suffix}`
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
@@ -248,32 +251,34 @@ export function MatchResults() {
             selectBoard(delta < 0 ? safeIndex + 1 : safeIndex - 1)
           }}
         >
-          <nav aria-label="Board selector">
-            <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {boards.map((board, i) => {
-                const selected = i === safeIndex
-                return (
-                  <button
-                    key={`${board.wave}-${i}`}
-                    type="button"
-                    onClick={() => selectBoard(i)}
-                    aria-pressed={selected}
-                    className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold transition ${
-                      selected
-                        ? 'bg-ink text-cream shadow-sm'
-                        : 'bg-white/70 text-ink/55 ring-1 ring-ink/10 hover:text-ink'
-                    }`}
-                  >
-                    Board {i + 1}
-                  </button>
-                )
-              })}
-            </div>
-          </nav>
+          {!singleBoard && (
+            <nav aria-label="Board selector">
+              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {boards.map((board, i) => {
+                  const selected = i === safeIndex
+                  return (
+                    <button
+                      key={`${board.wave}-${i}`}
+                      type="button"
+                      onClick={() => selectBoard(i)}
+                      aria-pressed={selected}
+                      className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold transition ${
+                        selected
+                          ? 'bg-ink text-cream shadow-sm'
+                          : 'bg-white/70 text-ink/55 ring-1 ring-ink/10 hover:text-ink'
+                      }`}
+                    >
+                      Board {i + 1}
+                    </button>
+                  )
+                })}
+              </div>
+            </nav>
+          )}
 
           <section>
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
-              Board {safeIndex + 1} leaderboard
+              {boardLabel('leaderboard')}
             </h2>
             <p className="mb-2 text-xs text-ink/45">
               Words found on this board · tap a name to hide or show
@@ -357,11 +362,8 @@ export function MatchResults() {
           {activeBoard && (
             <section>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-                Board {safeIndex + 1} preview
+                {boardLabel('preview')}
               </h2>
-              <p className="mb-3 text-xs text-ink/45">
-                Hover or tap a word to see how it connected
-              </p>
               <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
                 <MiniBoard
                   board={activeBoard.board}
@@ -380,11 +382,8 @@ export function MatchResults() {
           {missed.length > 0 && (
             <section>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/50">
-                Board {safeIndex + 1} missed words
+                {boardLabel('missed words')}
               </h2>
-              <p className="mb-3 text-xs text-ink/45">
-                Valid words on this board that nobody found
-              </p>
               <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
                 {missed.map((w) => (
                   <WordChip

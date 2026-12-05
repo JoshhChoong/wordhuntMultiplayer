@@ -80,6 +80,8 @@ interface GameStore {
   chat: ChatMessage[]
   error: string | null
   partyHost: string | null
+  /** serverNow - Date.now() at last STATE_UPDATE — aligns wave timer on mobile clocks */
+  clockOffsetMs: number
 
   socket: PartySocket | null
 
@@ -205,6 +207,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   chat: [],
   error: null,
   partyHost: null,
+  clockOffsetMs: 0,
   socket: null,
   joinIntent: 'create',
 
@@ -426,6 +429,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
           error: null,
           connecting: false,
           connected: true,
+          clockOffsetMs:
+            typeof msg.serverNow === 'number'
+              ? msg.serverNow - Date.now()
+              : get().clockOffsetMs,
           ...(resetMatchFx
             ? { lastWordResult: null, scorePops: [] }
             : waveAdvanced
@@ -563,11 +570,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     socket.addEventListener('error', () => {
       if (gen !== connectGeneration) return
       clearConnectTimer()
-      const onVercel = window.location.hostname.includes('vercel.app')
       set({
-        error: onVercel
-          ? `Can't reach PartyServer at ${host}. Set VITE_PARTYKIT_HOST in Vercel to your *.workers.dev host and redeploy.`
-          : `Connection failed (${host}). On phones open the Wi‑Fi URL (not localhost).`,
+        error: 'Connection failed',
         connecting: false,
         connected: false,
         screen: 'home',

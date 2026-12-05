@@ -86,7 +86,13 @@ export type ClientMessage =
 
 /** Server → Client */
 export type ServerMessage =
-  | { type: 'STATE_UPDATE'; state: RoomState; yourId: string }
+  | {
+      type: 'STATE_UPDATE'
+      state: RoomState
+      yourId: string
+      /** Server Date.now() at send — clients sync wave timer against this */
+      serverNow: number
+    }
   | {
       type: 'WORD_RESULT'
       ok: boolean

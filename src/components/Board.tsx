@@ -263,9 +263,8 @@ export function Board() {
       : invalidWordColorCss()
     : null
 
-  // svh (not dvh): stable when mobile browser chrome shows/hides after a swipe.
-  // Reserve HUD + always-visible standings + word strip above the square grid.
-  const boardMax = 'min(100%, 24rem, calc(100svh - 22rem))'
+  // Cap the square grid so timer + standings + word strip stay in the viewport.
+  const boardMax = 'min(100%, 24rem, calc(100svh - 18rem))'
 
   return (
     <div

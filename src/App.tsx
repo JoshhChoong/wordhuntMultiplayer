@@ -14,12 +14,12 @@ function MatchView() {
   }
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-lg flex-col gap-2 overflow-x-clip px-3 py-2 sm:gap-4 sm:px-4 sm:py-6">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-4 sm:px-4 sm:py-6">
       <div className="relative z-10 shrink-0 overflow-x-clip">
         <EliminationHud />
       </div>
       {phase === 'countdown' ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-10">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center py-10">
           <p className="font-display text-5xl text-ember sm:text-6xl">Ready</p>
           <p className="mt-2 text-ink/60">Board drops in…</p>
         </div>
@@ -37,7 +37,9 @@ export default function App() {
 
   return (
     <>
-      {screen === 'home' ? <Home /> : screen === 'lobby' ? <Lobby /> : <MatchView />}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {screen === 'home' ? <Home /> : screen === 'lobby' ? <Lobby /> : <MatchView />}
+      </div>
       <Analytics />
     </>
   )
