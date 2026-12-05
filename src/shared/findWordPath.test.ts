@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findWordPath, validatePath } from './trie'
+import { findWordPath, validatePath } from './solver'
 
 /** Board with CAT / CATS / CARE along easy paths */
 const BOARD: string[][] = [

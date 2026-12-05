@@ -48,9 +48,3 @@ export function WordChip({
     </button>
   )
 }
-
-export function sortWordsLongestFirst(words: string[]): string[] {
-  return [...words].sort(
-    (a, b) => b.length - a.length || a.localeCompare(b),
-  )
-}

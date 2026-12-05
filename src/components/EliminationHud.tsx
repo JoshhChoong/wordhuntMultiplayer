@@ -1,31 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { playCountdownTick, playDangerPulse } from '../lib/audio'
-import { WAVE_DURATION_MS } from '../shared/types'
+import { useNow } from '../lib/useNow'
+import { pickEliminationVictim } from '../shared/elimination'
+import { COUNTDOWN_MS, WAVE_DURATION_MS, type ScorePop } from '../shared/types'
 import { ScorePopBubble } from './ScorePopBubble'
 
-function useNow(active: boolean, interval = 100) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    const tick = () => setNow(Date.now())
-    tick()
-    const id = window.setInterval(tick, interval)
-    // iOS throttles timers in background — catch up when the tab returns
-    const onWake = () => {
-      if (document.visibilityState === 'visible') tick()
-    }
-    document.addEventListener('visibilitychange', onWake)
-    window.addEventListener('pageshow', onWake)
-    window.addEventListener('focus', onWake)
-    return () => {
-      window.clearInterval(id)
-      document.removeEventListener('visibilitychange', onWake)
-      window.removeEventListener('pageshow', onWake)
-      window.removeEventListener('focus', onWake)
-    }
-  }, [active, interval])
-  return now
+/** Row flash for a long word, by its length (7 stands for 7 or more) */
+const WORD_FLASH: Record<number, string> = {
+  5: 'word-flash-mint',
+  6: 'word-flash-forest',
+  7: 'word-flash-cyan',
 }
 
 export function EliminationHud() {
@@ -46,17 +31,17 @@ export function EliminationHud() {
   const endsAt = isCountdown ? state?.countdownEndsAt ?? 0 : state?.waveEndsAt ?? 0
   const remainingMs = Math.max(0, endsAt - now)
   const remainingSec = Math.ceil(remainingMs / 1000)
-  const waveProgress = isCountdown
-    ? remainingMs / 3000
-    : remainingMs / WAVE_DURATION_MS
+  const waveProgress =
+    remainingMs / (isCountdown ? COUNTDOWN_MS : WAVE_DURATION_MS)
   const inDangerZone = !isCountdown && remainingSec <= 10 && remainingSec > 0
 
+  // One sound per second that passes
   useEffect(() => {
     if (!ticking || !state) return
     if (remainingSec !== lastTickSec) {
       setLastTickSec(remainingSec)
       if (isCountdown && remainingSec > 0) playCountdownTick()
-      if (inDangerZone && remainingSec <= 10 && remainingSec > 0) playDangerPulse()
+      if (inDangerZone) playDangerPulse()
     }
   }, [remainingSec, lastTickSec, ticking, isCountdown, inDangerZone, state])
 
@@ -68,18 +53,10 @@ export function EliminationHud() {
 
   if (!state) return null
 
-  const active = [...state.players.filter((p) => p.status === 'active')].sort(
-    (a, b) => {
-      if (a.score !== b.score) return a.score - b.score
-      if (a.wordsFound.length !== b.wordsFound.length)
-        return a.wordsFound.length - b.wordsFound.length
-      if (a.longestWord.length !== b.longestWord.length)
-        return a.longestWord.length - b.longestWord.length
-      return b.lastScoreAt - a.lastScoreAt
-    },
-  )
-
-  const dangerId = active.length > 1 ? active[0]?.id : null
+  const aliveCount = state.players.filter((p) => p.status === 'active').length
+  // Whoever would go out if the wave ended now. With one player left, nobody is in danger.
+  const danger = aliveCount > 1 ? pickEliminationVictim(state.players) : null
+  const dangerId = danger?.id ?? null
   const you = state.players.find((p) => p.id === yourId)
   const youInDanger =
     !isCountdown &&
@@ -97,28 +74,16 @@ export function EliminationHud() {
     return b.score - a.score
   })
 
-  const popsByPlayer = new Map<string, typeof scorePops>()
-  /** Latest 5/6/7+ pop flash per player — mint / forest / cyan (cyan wins ties) */
-  const wordFlashByPlayer = new Map<
-    string,
-    { id: string; tier: 'mint' | 'forest' | 'cyan' }
-  >()
-  const flashTier = (wordLen: number): 'mint' | 'forest' | 'cyan' | null => {
-    if (wordLen >= 7) return 'cyan'
-    if (wordLen === 6) return 'forest'
-    if (wordLen === 5) return 'mint'
-    return null
-  }
-  const tierRank = { mint: 1, forest: 2, cyan: 3 }
+  const popsByPlayer = new Map<string, ScorePop[]>()
+  /** Each player's flash: their longest recent word, the newest one on a tie */
+  const flashByPlayer = new Map<string, { id: string; tier: number }>()
   for (const pop of scorePops) {
-    const list = popsByPlayer.get(pop.playerId) ?? []
-    list.push(pop)
-    popsByPlayer.set(pop.playerId, list)
-    const tier = flashTier(pop.wordLen)
-    if (!tier) continue
-    const prev = wordFlashByPlayer.get(pop.playerId)
-    if (!prev || tierRank[tier] >= tierRank[prev.tier]) {
-      wordFlashByPlayer.set(pop.playerId, { id: pop.id, tier })
+    popsByPlayer.set(pop.playerId, [...(popsByPlayer.get(pop.playerId) ?? []), pop])
+    const tier = Math.min(pop.wordLen, 7)
+    if (!WORD_FLASH[tier]) continue
+    const prev = flashByPlayer.get(pop.playerId)
+    if (!prev || tier >= prev.tier) {
+      flashByPlayer.set(pop.playerId, { id: pop.id, tier })
     }
   }
 
@@ -164,19 +129,16 @@ export function EliminationHud() {
       </div>
 
       <div className="relative flex h-8 shrink-0 items-center gap-2 overflow-hidden">
-        {dangerId && !isCountdown ? (
+        {danger && !isCountdown ? (
           <p
             className={`truncate text-xs sm:text-sm ${
               inDangerZone ? 'font-semibold text-danger' : 'text-ink/55'
             }`}
           >
-            Danger:{' '}
-            {state.players.find((p) => p.id === dangerId)?.name ?? '—'}
+            Danger: {danger.name}
           </p>
         ) : (
-          <p className="text-xs text-ink/45 sm:text-sm">
-            {state.players.filter((p) => p.status === 'active').length} alive
-          </p>
+          <p className="text-xs text-ink/45 sm:text-sm">{aliveCount} alive</p>
         )}
       </div>
 
@@ -184,24 +146,16 @@ export function EliminationHud() {
           wave timer and the board both stay on screen */}
       <ul className="flex min-h-9 flex-col gap-1 overflow-x-clip overflow-y-auto">
         {ranked.map((p) => {
-          const isDanger = p.id === dangerId && p.status === 'active'
           const selfPulse = p.id === yourId ? youDangerPulse : null
-          const wordFlash = wordFlashByPlayer.get(p.id)
+          const flash = flashByPlayer.get(p.id)
           const pops = popsByPlayer.get(p.id) ?? []
-          const flashClass =
-            wordFlash?.tier === 'cyan'
-              ? 'word-flash-cyan'
-              : wordFlash?.tier === 'forest'
-                ? 'word-flash-forest'
-                : wordFlash?.tier === 'mint'
-                  ? 'word-flash-mint'
-                  : null
           return (
             <li
-              key={wordFlash ? `${p.id}-${wordFlash.id}` : p.id}
+              // A new flash remounts the row, which restarts its animation
+              key={flash ? `${p.id}-${flash.id}` : p.id}
               className={`relative flex h-9 shrink-0 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
-                flashClass
-                  ? flashClass
+                flash
+                  ? WORD_FLASH[flash.tier]
                   : selfPulse === 'urgent'
                     ? 'you-danger-pulse-urgent'
                     : selfPulse === 'warn'
@@ -218,7 +172,7 @@ export function EliminationHud() {
               >
                 {p.name}
                 {p.id === yourId ? ' · you' : ''}
-                {isDanger && p.status === 'active' ? ' ⚠' : ''}
+                {p.id === dangerId ? ' ⚠' : ''}
               </span>
               {/* Overlay chips inside the fixed-height row — cannot resize the row or page */}
               <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center gap-1">

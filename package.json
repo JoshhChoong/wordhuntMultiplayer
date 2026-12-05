@@ -14,8 +14,7 @@
     "deploy:party": "wrangler deploy",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "vitest run src/shared/liveParty.integration.test.ts",
-    "test:mobile": "node scripts/mobile-ui-check.mjs"
+    "test:integration": "vitest run src/shared/liveParty.integration.test.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { MAX_PLAYERS } from '../shared/types'
 import { LobbyChat } from './LobbyChat'
+import { RoomHeader } from './RoomHeader'
 
 export function Lobby() {
   const state = useGameStore((s) => s.state)
@@ -36,11 +37,9 @@ export function Lobby() {
     return (
       <div className="mx-auto flex min-h-(--app-height) max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
         <p className="text-ink/70">
-          {connecting
-            ? connected
-              ? 'Joining…'
-              : 'Connecting…'
-            : error
+          {connecting && connected
+            ? 'Joining…'
+            : error && !connecting
               ? 'Connection problem'
               : 'Connecting…'}
         </p>
@@ -78,29 +77,12 @@ export function Lobby() {
   }
 
   const host = state.players.find((p) => p.id === state.hostId)
-  const hasHost = Boolean(state.hostId && host)
-  const isHost = yourId === state.hostId && hasHost
-  const canStart = isHost && state.players.length >= 2
+  const isHost = host?.id === yourId
+  const enoughPlayers = state.players.length >= 2
 
   return (
     <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10">
-      <div className="flex items-start justify-between gap-4">
-        <button
-          type="button"
-          onClick={goHome}
-          className="min-h-11 min-w-11 -ml-2 rounded-lg px-2 text-sm text-ink/50 hover:text-ink"
-        >
-          ← Leave
-        </button>
-        <div className="text-right">
-          <p className="text-xs uppercase tracking-widest text-ink/45">
-            Room code
-          </p>
-          <p className="font-code text-3xl uppercase text-ink sm:text-4xl">
-            {state.code}
-          </p>
-        </div>
-      </div>
+      <RoomHeader code={state.code} />
 
       <button
         type="button"
@@ -162,17 +144,17 @@ export function Lobby() {
 
       <button
         type="button"
-        disabled={!canStart}
+        disabled={!isHost || !enoughPlayers}
         onClick={startMatch}
         className="mt-auto min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-ink/20 disabled:shadow-none"
       >
-        {!hasHost
+        {!host
           ? 'No host detected'
-          : isHost
-            ? state.players.length < 2
-              ? 'Waiting for players…'
-              : 'Start Match'
-            : `Waiting for ${host?.name ?? 'host'}…`}
+          : !isHost
+            ? `Waiting for ${host.name}…`
+            : enoughPlayers
+              ? 'Start Match'
+              : 'Waiting for players…'}
       </button>
 
       {error && (

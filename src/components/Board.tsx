@@ -7,20 +7,17 @@ import {
 } from 'react'
 import { useGameStore } from '../store/gameStore'
 import {
+  BOARD_SIZE,
+  CELLS,
+  isAdjacent,
+  sameTile,
+  tileKey,
+} from '../shared/grid'
+import {
   invalidWordColorCss,
   scorePopColorCss,
 } from '../shared/scorePopColor'
 import type { TileCoord } from '../shared/types'
-
-const GRID = 4
-
-function keyOf([r, c]: TileCoord) {
-  return `${r},${c}`
-}
-
-function dist(ax: number, ay: number, bx: number, by: number) {
-  return Math.hypot(ax - bx, ay - by)
-}
 
 interface TileGeom {
   cx: number
@@ -72,16 +69,16 @@ export function Board() {
     if (!root || !board) return
     const rootBox = root.getBoundingClientRect()
     const geoms: TileGeom[] = []
-    for (let i = 0; i < GRID * GRID; i++) {
+    CELLS.forEach((coord, i) => {
       const el = tileEls.current[i]
-      if (!el) continue
+      if (!el) return
       const box = el.getBoundingClientRect()
       const cx = box.left + box.width / 2 - rootBox.left
       const cy = box.top + box.height / 2 - rootBox.top
       // ~70% of tile radius for crisp diagonal swipes
       const hitR = (Math.min(box.width, box.height) / 2) * 0.7
-      geoms.push({ cx, cy, hitR, coord: [Math.floor(i / GRID), i % GRID] })
-    }
+      geoms.push({ cx, cy, hitR, coord })
+    })
     centersRef.current = geoms
     setCenters(geoms)
   }, [board])
@@ -140,12 +137,9 @@ export function Board() {
     }
   }, [board, wave])
 
-  const letterAt = (coord: TileCoord) => {
-    if (!board) return ''
-    return board[coord[0]][coord[1]]
-  }
-
-  const currentWord = path.map(letterAt).join('')
+  const spell = (tiles: TileCoord[]) =>
+    board ? tiles.map(([r, c]) => board[r][c]).join('') : ''
+  const currentWord = spell(path)
 
   const hitTest = (clientX: number, clientY: number): TileGeom | null => {
     const root = containerRef.current
@@ -156,7 +150,7 @@ export function Board() {
     let best: TileGeom | null = null
     let bestD = Infinity
     for (const g of centersRef.current) {
-      const d = dist(x, y, g.cx, g.cy)
+      const d = Math.hypot(x - g.cx, y - g.cy)
       if (d <= g.hitR && d < bestD) {
         best = g
         bestD = d
@@ -165,11 +159,6 @@ export function Board() {
     return best
   }
 
-  const isAdjacent = (a: TileCoord, b: TileCoord) =>
-    Math.abs(a[0] - b[0]) <= 1 &&
-    Math.abs(a[1] - b[1]) <= 1 &&
-    !(a[0] === b[0] && a[1] === b[1])
-
   const extendPath = (coord: TileCoord) => {
     const prev = pathRef.current
     if (prev.length === 0) {
@@ -177,19 +166,15 @@ export function Board() {
       return
     }
     const last = prev[prev.length - 1]
-    if (last[0] === coord[0] && last[1] === coord[1]) return
+    if (sameTile(last, coord)) return
 
     // Drag backward: pop last tile
-    if (
-      prev.length >= 2 &&
-      prev[prev.length - 2][0] === coord[0] &&
-      prev[prev.length - 2][1] === coord[1]
-    ) {
+    if (prev.length >= 2 && sameTile(prev[prev.length - 2], coord)) {
       setPathBoth(prev.slice(0, -1))
       return
     }
 
-    if (prev.some((p) => p[0] === coord[0] && p[1] === coord[1])) return
+    if (prev.some((p) => sameTile(p, coord))) return
     if (!isAdjacent(last, coord)) return
     setPathBoth([...prev, coord])
   }
@@ -198,13 +183,7 @@ export function Board() {
     dragging.current = false
     activePointer.current = null
     const prev = pathRef.current
-    if (prev.length >= 3 && board) {
-      const word = prev
-        .map((c) => board[c[0]][c[1]])
-        .join('')
-        .toLowerCase()
-      submitWord(word, prev)
-    }
+    if (prev.length >= 3 && board) submitWord(spell(prev).toLowerCase(), prev)
     setPathBoth([])
   }
 
@@ -248,14 +227,12 @@ export function Board() {
     )
   }
 
-  const pathSet = new Set(path.map(keyOf))
-  const svgPoints = path
-    .map((c) => {
-      const g = centers.find((x) => x.coord[0] === c[0] && x.coord[1] === c[1])
-      return g ? `${g.cx},${g.cy}` : null
-    })
-    .filter(Boolean)
-    .join(' ')
+  const pathSet = new Set(path.map(tileKey))
+  /** On-screen centres of the tiles in the path, for drawing the line through them */
+  const pathGeoms = path.flatMap(
+    (coord) => centers.find((g) => sameTile(g.coord, coord)) ?? [],
+  )
+  const svgPoints = pathGeoms.map((g) => `${g.cx},${g.cy}`).join(' ')
 
   const feedbackStyle = feedback
     ? feedback.ok && feedback.points != null
@@ -359,20 +336,16 @@ export function Board() {
               strokeLinejoin="round"
             />
           )}
-          {path.map((c, idx) => {
-            const g = centers.find(
-              (x) => x.coord[0] === c[0] && x.coord[1] === c[1],
-            )
-            if (!g) return null
-            return <circle key={idx} cx={g.cx} cy={g.cy} r={7} fill="#E85D3A" />
-          })}
+          {pathGeoms.map((g, i) => (
+            <circle key={i} cx={g.cx} cy={g.cy} r={7} fill="#E85D3A" />
+          ))}
         </svg>
 
         <div className="relative z-10 grid h-full grid-cols-4 grid-rows-4 gap-1.5 sm:gap-3">
           {board.flatMap((row, r) =>
             row.map((letter, c) => {
-              const i = r * GRID + c
-              const active = pathSet.has(keyOf([r, c]))
+              const i = r * BOARD_SIZE + c
+              const active = pathSet.has(tileKey([r, c]))
               return (
                 <div
                   key={`${r}-${c}`}

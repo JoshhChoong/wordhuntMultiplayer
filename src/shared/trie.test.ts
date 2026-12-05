@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
-  Trie,
   applyBoardFriendliness,
   boardHasLetter,
-  createRoomCode,
   dealBoard,
-  findWordPath,
   generateValidBoard,
   hasVowelInEvery3x3,
-  solveBoard,
-  validatePath,
   BOARD_S_PROBABILITY,
-} from './trie'
+} from './board'
+import { createRoomCode } from './roomCode'
+import { findWordPath, solveBoard, validatePath } from './solver'
+import { Trie } from './trie'
 import { ROOM_CODE_ALPHABET } from './types'
 
 /** Tiny fixture board:
