@@ -128,7 +128,7 @@ export function EliminationHud() {
         />
       </div>
 
-      <div className="relative flex h-8 shrink-0 items-center gap-2 overflow-hidden">
+      <div className="relative flex h-6 shrink-0 items-center gap-2 overflow-hidden sm:h-8">
         {danger && !isCountdown ? (
           <p
             className={`truncate text-xs sm:text-sm ${
@@ -142,18 +142,20 @@ export function EliminationHud() {
         )}
       </div>
 
-      {/* Always visible; on a screen too short for every row it scrolls, so the
-          wave timer and the board both stay on screen */}
-      <ul className="flex min-h-9 flex-col gap-1 overflow-x-clip overflow-y-auto">
+      {/* Two per row above the board (ranked left to right, then down), one per row
+          beside it. Always visible; on a screen too short for every row it scrolls,
+          so the wave timer and the board both stay on screen */}
+      <ul className="grid min-h-8 grid-cols-2 gap-1 overflow-x-clip overflow-y-auto short:grid-cols-1">
         {ranked.map((p) => {
           const selfPulse = p.id === yourId ? youDangerPulse : null
           const flash = flashByPlayer.get(p.id)
           const pops = popsByPlayer.get(p.id) ?? []
+          const struck = p.status === 'eliminated' ? 'line-through' : ''
           return (
             <li
               // A new flash remounts the row, which restarts its animation
               key={flash ? `${p.id}-${flash.id}` : p.id}
-              className={`relative flex h-9 shrink-0 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 ${
+              className={`relative flex h-8 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 short:max-sm:h-9 ${
                 flash
                   ? WORD_FLASH[flash.tier]
                   : selfPulse === 'urgent'
@@ -165,17 +167,15 @@ export function EliminationHud() {
                         : 'bg-white/50 text-ink'
               }`}
             >
-              <span
-                className={`min-w-0 truncate font-medium ${
-                  p.status === 'eliminated' ? 'line-through' : ''
-                }`}
-              >
-                {p.name}
-                {p.id === yourId ? ' · you' : ''}
-                {p.id === dangerId ? ' ⚠' : ''}
+              {/* Only the name gives way in a narrow cell: the markers always show */}
+              <span className="flex min-w-0 gap-1 font-medium">
+                <span className={`truncate ${struck}`}>{p.name}</span>
+                {p.id === yourId && <span className={`shrink-0 ${struck}`}>· you</span>}
+                {p.id === dangerId && <span className="shrink-0">⚠</span>}
               </span>
-              {/* Overlay chips inside the fixed-height row — cannot resize the row or page */}
-              <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center gap-1">
+              {/* Overlay chips inside the fixed-height row — cannot resize the row or page.
+                  A half-width cell has room for the newest one only. */}
+              <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center gap-1 [&>*:not(:last-child)]:hidden short:[&>*:not(:last-child)]:inline-flex">
                 {pops.slice(-2).map((pop) => (
                   <ScorePopBubble
                     key={pop.id}
@@ -184,7 +184,7 @@ export function EliminationHud() {
                   />
                 ))}
               </span>
-              <span className="relative z-[1] ml-2 w-10 shrink-0 text-right tabular-nums font-semibold">
+              <span className="relative z-[1] w-10 shrink-0 text-right tabular-nums font-semibold">
                 {p.score}
               </span>
             </li>

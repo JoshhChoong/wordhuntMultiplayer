@@ -52,10 +52,12 @@
     margin: 0;
     font-family: var(--font-sans);
     color: var(--color-ink);
+    /* iPhone Safari fills the strip behind its bottom toolbar with this colour (white
+       when there is none), so it is the shade the gradient ends on at the bottom */
     background:
       radial-gradient(ellipse 120% 80% at 10% -10%, #ffe8d6 0%, transparent 55%),
       radial-gradient(ellipse 90% 70% at 100% 0%, #d9efe4 0%, transparent 50%),
-      linear-gradient(165deg, #f3efe6 0%, #e8e2d4 48%, #dfece6 100%);
+      linear-gradient(165deg, #f3efe6 0%, #e8e2d4 48%, #dfece6 100%) #e0ebe4;
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     /* Reduce accidental double-tap zoom on controls */
