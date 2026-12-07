@@ -145,13 +145,10 @@ export function MatchResults() {
 
   return (
     <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10 md:max-w-4xl">
-      <RoomHeader code={state.code} />
+      <RoomHeader code={state.code} title="Victory!" />
 
       <header className="border-b border-rule pb-5">
-        <p className="font-masthead text-center text-5xl leading-none font-black tracking-tight text-ink sm:text-6xl">
-          Victory!
-        </p>
-        <p className="mx-auto mt-4 max-w-xl border-t border-rule pt-4 text-center font-headline text-xl italic text-ink sm:text-2xl">
+        <p className="mx-auto max-w-xl text-center font-headline text-xl italic text-ink sm:text-2xl">
           {winner ? (
             <>
               <span className="font-semibold not-italic">{winner.name}</span> takes the crown

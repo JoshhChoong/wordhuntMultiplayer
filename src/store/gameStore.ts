@@ -206,7 +206,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       if (!isCurrent() || get().state) return
       closeQuietly(socket)
       failConnection(
-        `Can't reach game server at ${host}. Check Wi\u2011Fi / try again.`,
+        `Can't reach the game server. Check Wi\u2011Fi / try again.`,
       )
     }, CONNECT_TIMEOUT_MS)
 

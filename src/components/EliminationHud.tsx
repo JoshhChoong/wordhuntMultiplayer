@@ -87,11 +87,9 @@ export function EliminationHud() {
     }
   }
 
-  // Header chip: newest local pop only, and never for long words (those use the row flash)
+  // Header chip: newest local pop for every word length (long words still flash the player row)
   const yourPops = popsByPlayer.get(yourId ?? '') ?? []
-  const yourLatestPop = yourPops[yourPops.length - 1]
-  const yourScoreChip =
-    yourLatestPop && yourLatestPop.wordLen < 5 ? yourLatestPop : null
+  const yourScoreChip = yourPops[yourPops.length - 1] ?? null
 
   return (
     // overflow-x clip: absolute +N chips must never create a page scrollbar (that shifts the grid)
@@ -103,7 +101,7 @@ export function EliminationHud() {
           </p>
           <p
             className={`font-headline text-2xl leading-none font-semibold tabular-nums sm:text-3xl ${
-              inDangerZone ? 'animate-pulse text-accent' : 'text-ink'
+              inDangerZone ? 'danger-timer-pulse text-accent' : 'text-ink'
             }`}
           >
             {isCountdown ? remainingSec : `${remainingSec}s`}
@@ -138,7 +136,6 @@ export function EliminationHud() {
         {ranked.map((p) => {
           const selfPulse = p.id === yourId ? youDangerPulse : null
           const flash = flashByPlayer.get(p.id)
-          const pops = popsByPlayer.get(p.id) ?? []
           const struck = p.status === 'eliminated' ? 'line-through' : ''
           return (
             <li
@@ -162,16 +159,6 @@ export function EliminationHud() {
                 {p.id === yourId && <span className={`shrink-0 ${struck}`}>· you</span>}
                 {p.id === dangerId && <span className="shrink-0">⚠</span>}
               </span>
-              {/* Newest pop only; skip when the row is flashing for a long word */}
-              {!flash && pops.length > 0 && (
-                <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center">
-                  <ScorePopBubble
-                    key={pops[pops.length - 1].id}
-                    pop={pops[pops.length - 1]}
-                    prominent={p.id === yourId}
-                  />
-                </span>
-              )}
               <span className="relative z-[1] w-10 shrink-0 text-right tabular-nums font-semibold">
                 {p.score}
               </span>

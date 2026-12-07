@@ -15,7 +15,6 @@ export function Lobby() {
   const goHome = useGameStore((s) => s.goHome)
   const retryConnect = useGameStore((s) => s.retryConnect)
   const error = useGameStore((s) => s.error)
-  const partyHost = useGameStore((s) => s.partyHost)
   const roomCode = useGameStore((s) => s.roomCode)
   const [copied, setCopied] = useState(false)
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -41,11 +40,8 @@ export function Lobby() {
             ? 'Joining…'
             : error && !connecting
               ? 'Connection problem'
-              : 'Connecting…'}
+              : 'Connecting to server…'}
         </p>
-        {partyHost && (
-          <p className="meta break-all normal-case">Server: {partyHost}</p>
-        )}
         {roomCode && (
           <p className="font-code text-2xl uppercase text-ink">
             {roomCode}

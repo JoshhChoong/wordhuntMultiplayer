@@ -53,5 +53,6 @@ export function resolvePartyHost(): string {
 }
 
 export function partyHostMissingMessage(): string {
-  return 'Missing VITE_PARTYKIT_HOST. Run `npx wrangler deploy`, set VITE_PARTYKIT_HOST in Vercel to your *.workers.dev host, then redeploy the frontend.'
+  // User-facing: never expose Worker hostnames or deploy internals in the UI
+  return "Can't connect to the game server. Please try again later."
 }

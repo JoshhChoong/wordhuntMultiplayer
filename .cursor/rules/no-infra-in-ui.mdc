@@ -1,0 +1,28 @@
+---
+description: Never expose Cloudflare Worker hostnames or infra details in user-facing UI
+alwaysApply: true
+---
+
+# No infrastructure details in UI
+
+Never show raw backend hostnames, Cloudflare Worker URLs, PartyKit hosts, env var names, or deploy internals in user-facing copy.
+
+## Connecting / errors
+
+```tsx
+// ❌ BAD — leaks account / Worker subdomain
+<p>Server: {partyHost}</p>
+<p>Connecting to joshuachoong177.workers.dev…</p>
+`Can't reach game server at ${host}`
+
+// ✅ GOOD
+<p>Connecting to server…</p>
+`Can't reach the game server. Check Wi‑Fi / try again.`
+```
+
+## Rules
+
+- Connection status: generic phrasing only (`Connecting…`, `Connecting to server…`, `Joining…`)
+- Errors: no host, subdomain, `workers.dev`, `VITE_*`, wrangler, or Vercel setup steps in player-visible text
+- Keep resolved hosts in store/logic for sockets; do not render them
+- Dev-only diagnostics belong in `console` / internal tooling, never in Lobby or other game screens

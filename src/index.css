@@ -242,11 +242,26 @@
 }
 
 .you-danger-pulse {
-  animation: you-danger-pulse 1.6s ease-in-out infinite;
+  animation: you-danger-pulse 3.2s ease-in-out infinite;
 }
 
 .you-danger-pulse-urgent {
-  animation: you-danger-pulse-urgent 0.55s ease-in-out infinite;
+  animation: you-danger-pulse-urgent 1.1s ease-in-out infinite;
+}
+
+/* Timer opacity pulse in the final 10s — half of Tailwind's default animate-pulse */
+@keyframes danger-timer-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.danger-timer-pulse {
+  animation: danger-timer-pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 /* Celebrate long words on that player's leaderboard row (all clients).
