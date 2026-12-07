@@ -1,16 +1,16 @@
 /**
- * Discrete word colors by length:
- * invalid → red, 3 → orange, 4 → yellow, 5 → mint, 6 → dark green, 7+ → cyan
+ * Discrete word colors by length, a warm-to-cool ramp:
+ * invalid → coral red, 3 → amber, 4 → yellow, 5 → mint, 6 → press green, 7+ → sunlit aqua
  */
 const COLORS: Record<number, { background: string; color: string }> = {
-  3: { background: '#fb8c00', color: '#fff8f0' }, // orange
-  4: { background: '#f9a825', color: '#1c2a24' }, // yellow
-  5: { background: '#66bb6a', color: '#0d2818' }, // mint green
-  6: { background: '#1b5e20', color: '#e8ffe9' }, // dark green
+  3: { background: '#f29a2e', color: '#1f170d' }, // amber
+  4: { background: '#f2cc38', color: '#211c0c' }, // yellow
+  5: { background: '#52c97a', color: '#0f2617' }, // mint
+  6: { background: '#1d8553', color: '#f6f4f2' }, // press green
 }
 
-const CYAN = { background: '#00acc1', color: '#f0fcff' }
-const INVALID = { background: '#e53935', color: '#fff5f5' } // red
+const CYAN = { background: '#29bce0', color: '#0a2229' } // sunlit aqua
+const INVALID = { background: '#d16b6b', color: '#f6f4f2' } // coral red
 
 export function invalidWordColorCss(): {
   background: string

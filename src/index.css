@@ -250,40 +250,40 @@
 }
 
 /* Celebrate long words on that player's leaderboard row (all clients).
-   Brightness: cyan (7+) > dark green (6) > mint (5) */
+   Same inks as scorePopColor: sunlit aqua (7+), press green (6), mint (5) */
 @keyframes word-flash-mint {
   0%,
   100% {
-    background-color: rgb(102 187 106 / 0.16);
-    color: #1b5e20;
+    background-color: rgb(82 201 122 / 0.2);
+    color: #0f2617;
   }
   50% {
-    background-color: rgb(102 187 106 / 0.38);
-    color: #0d2818;
+    background-color: rgb(82 201 122 / 0.6);
+    color: #0f2617;
   }
 }
 
 @keyframes word-flash-forest {
   0%,
   100% {
-    background-color: rgb(27 94 32 / 0.22);
-    color: #e8ffe9;
+    background-color: rgb(29 133 83 / 0.22);
+    color: #0f2617;
   }
   50% {
-    background-color: rgb(27 94 32 / 0.58);
-    color: #f3fff4;
+    background-color: rgb(29 133 83 / 0.9);
+    color: #f6f4f2;
   }
 }
 
 @keyframes word-flash-cyan {
   0%,
   100% {
-    background-color: rgb(0 172 193 / 0.28);
-    color: #00363a;
+    background-color: rgb(41 188 224 / 0.25);
+    color: #0a2229;
   }
   50% {
-    background-color: rgb(0 172 193 / 0.72);
-    color: #001f22;
+    background-color: rgb(41 188 224 / 0.9);
+    color: #0a2229;
   }
 }
 

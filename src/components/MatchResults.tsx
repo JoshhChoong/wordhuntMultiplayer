@@ -219,9 +219,6 @@ export function MatchResults() {
 
           <section className="md:border-r md:border-rule md:pr-6">
             <Heading gap="mb-1">{boardLabel('leaderboard')}</Heading>
-            <p className="mb-1 text-sm italic text-muted">
-              Words found on this board · tap a name to hide or show
-            </p>
             <ol className="divide-y divide-rule border-b border-rule">
               {ranked.map((entry, i) => leaderboardRow(entry, i + 1))}
             </ol>
@@ -249,7 +246,7 @@ export function MatchResults() {
                     </>
                   ) : (
                     <p className="text-sm italic text-muted">
-                      Select a found or missed word to highlight its path.
+                      Tap a word to view it on the board
                     </p>
                   )}
                 </div>

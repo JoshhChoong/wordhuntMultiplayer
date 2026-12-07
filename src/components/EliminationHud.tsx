@@ -87,6 +87,12 @@ export function EliminationHud() {
     }
   }
 
+  // Header chip: newest local pop only, and never for long words (those use the row flash)
+  const yourPops = popsByPlayer.get(yourId ?? '') ?? []
+  const yourLatestPop = yourPops[yourPops.length - 1]
+  const yourScoreChip =
+    yourLatestPop && yourLatestPop.wordLen < 5 ? yourLatestPop : null
+
   return (
     // overflow-x clip: absolute +N chips must never create a page scrollbar (that shifts the grid)
     <div className="relative mx-auto flex min-h-0 w-full max-w-lg flex-col gap-2 overflow-x-clip sm:gap-3">
@@ -108,12 +114,11 @@ export function EliminationHud() {
           <p className="font-headline text-2xl leading-none font-semibold tabular-nums text-ink sm:text-3xl">
             {you?.score ?? 0}
           </p>
-          {/* Float over score — never participates in layout */}
-          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1">
-            {(popsByPlayer.get(yourId ?? '') ?? []).slice(-2).map((pop) => (
-              <ScorePopBubble key={pop.id} pop={pop} prominent />
-            ))}
-          </span>
+          {yourScoreChip && (
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center">
+              <ScorePopBubble key={yourScoreChip.id} pop={yourScoreChip} prominent />
+            </span>
+          )}
         </div>
       </div>
 
@@ -124,20 +129,6 @@ export function EliminationHud() {
           }`}
           style={{ width: `${Math.max(0, Math.min(100, waveProgress * 100))}%` }}
         />
-      </div>
-
-      <div className="relative flex h-6 shrink-0 items-center gap-2 overflow-hidden sm:h-8">
-        {danger && !isCountdown ? (
-          <p
-            className={`truncate text-xs italic sm:text-sm ${
-              inDangerZone ? 'font-semibold text-accent' : 'text-muted'
-            }`}
-          >
-            Danger: {danger.name}
-          </p>
-        ) : (
-          <p className="text-xs italic text-muted sm:text-sm">{aliveCount} alive</p>
-        )}
       </div>
 
       {/* Two per row above the board (ranked left to right, then down), one per row
@@ -171,17 +162,16 @@ export function EliminationHud() {
                 {p.id === yourId && <span className={`shrink-0 ${struck}`}>· you</span>}
                 {p.id === dangerId && <span className="shrink-0">⚠</span>}
               </span>
-              {/* Overlay chips inside the fixed-height row — cannot resize the row or page.
-                  A half-width cell has room for the newest one only. */}
-              <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center gap-1 [&>*:not(:last-child)]:hidden short:[&>*:not(:last-child)]:inline-flex">
-                {pops.slice(-2).map((pop) => (
+              {/* Newest pop only; skip when the row is flashing for a long word */}
+              {!flash && pops.length > 0 && (
+                <span className="pointer-events-none absolute inset-y-0 right-12 flex items-center">
                   <ScorePopBubble
-                    key={pop.id}
-                    pop={pop}
+                    key={pops[pops.length - 1].id}
+                    pop={pops[pops.length - 1]}
                     prominent={p.id === yourId}
                   />
-                ))}
-              </span>
+                </span>
+              )}
               <span className="relative z-[1] w-10 shrink-0 text-right tabular-nums font-semibold">
                 {p.score}
               </span>

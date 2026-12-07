@@ -13,5 +13,9 @@ export default defineConfig({
   server: {
     host: true, // 0.0.0.0 — reachable from phones on the same Wi‑Fi
     port: 5173,
+    watch: {
+      // wrangler dev writes its local state here; watching it reloads the page mid-game
+      ignored: ['**/.wrangler/**'],
+    },
   },
 })

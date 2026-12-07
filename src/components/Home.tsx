@@ -30,10 +30,7 @@ export function Home() {
 
   const hasName = displayName.trim().length > 0
   const typedCode = digits.every(Boolean) ? digits.join('') : null
-  const isLocalDev = ['localhost', '127.0.0.1'].includes(window.location.hostname)
   const timedOut = error !== null && /timed out/i.test(error)
-  const today = new Date()
-  const dateline = today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
   /** Point at the name field if it is still empty. */
   const requireName = () => {
@@ -64,42 +61,18 @@ export function Home() {
     <div className="mx-auto flex min-h-(--app-height) max-w-md flex-col justify-center gap-8 px-5 py-8 sm:gap-10 sm:px-6 sm:py-12">
       <div className="flex flex-1 flex-col justify-center gap-8 sm:gap-10">
         <header className="border-b-4 border-double border-ink pb-3 text-center">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-b border-rule pb-3">
-            <p className="meta justify-self-start text-left text-[10px] leading-snug whitespace-nowrap">
-              Vol. I
-              <br />
-              {dateline}
-              <br />
-              {today.getFullYear()}
-            </p>
-            <h1 className="font-masthead text-[clamp(2rem,9.5vw,2.9rem)] leading-none font-black tracking-tight whitespace-nowrap text-ink">
-              Word Hunt
-            </h1>
-            <p className="meta justify-self-end text-right text-[10px] leading-snug whitespace-nowrap">
-              Free
-              <br />
-              Edition
-            </p>
-          </div>
+          <h1 className="border-b border-rule pb-3 font-masthead text-[clamp(2.75rem,13vw,4rem)] leading-none font-black tracking-tight whitespace-nowrap text-ink">
+            Word Hunters
+          </h1>
           <p className="mt-2 font-headline text-lg italic text-accent sm:text-xl">
             Battle Royale
           </p>
         </header>
 
-        {(inviteCode || isLocalDev) && (
-          <div className="-mt-2 flex flex-col gap-3 sm:-mt-4">
-            {inviteCode && (
-              <p className="drop-cap text-base leading-relaxed text-ink">
-                You&apos;ve been invited to room {inviteCode}. Enter a name to join.
-              </p>
-            )}
-            {isLocalDev && (
-              <p className="border-l-2 border-rule pl-3 text-xs italic text-muted">
-                Phones: open this app via your computer&apos;s Wi‑Fi address (not
-                localhost), then share that invite link.
-              </p>
-            )}
-          </div>
+        {inviteCode && (
+          <p className="drop-cap -mt-2 text-base leading-relaxed text-ink sm:-mt-4">
+            You&apos;ve been invited to room {inviteCode}. Enter a name to join.
+          </p>
         )}
 
         <form className="flex flex-col gap-8" onSubmit={onSubmit}>

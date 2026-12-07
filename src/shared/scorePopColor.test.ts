@@ -7,16 +7,16 @@ import {
 
 describe('scorePopColor discrete palette', () => {
   it('maps each length to its own solid colour', () => {
-    expect(scorePopColor(3)).toBe('#fb8c00') // orange
-    expect(scorePopColor(4)).toBe('#f9a825') // yellow
-    expect(scorePopColor(5)).toBe('#66bb6a') // mint green
-    expect(scorePopColor(6)).toBe('#1b5e20') // dark green
-    expect(scorePopColor(7)).toBe('#00acc1') // cyan
-    expect(scorePopColor(10)).toBe('#00acc1') // cyan
+    expect(scorePopColor(3)).toBe('#f29a2e') // amber
+    expect(scorePopColor(4)).toBe('#f2cc38') // yellow
+    expect(scorePopColor(5)).toBe('#52c97a') // mint
+    expect(scorePopColor(6)).toBe('#1d8553') // press green
+    expect(scorePopColor(7)).toBe('#29bce0') // sunlit aqua
+    expect(scorePopColor(10)).toBe('#29bce0') // sunlit aqua
   })
 
   it('uses red for invalid words', () => {
-    expect(invalidWordColorCss().background).toBe('#e53935')
+    expect(invalidWordColorCss().background).toBe('#d16b6b')
   })
 
   it('returns solid backgrounds (no gradient)', () => {
