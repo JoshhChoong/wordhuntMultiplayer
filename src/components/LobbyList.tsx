@@ -43,54 +43,52 @@ export function LobbyList({ onJoin }: { onJoin: (code: string) => void }) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="min-h-11 rounded-xl border border-ink/15 bg-white/60 px-4 text-sm font-semibold text-ink hover:bg-white"
+        className={`btn ${open ? 'btn-ink' : 'btn-outline'} min-h-11`}
         aria-expanded={open}
       >
         {open ? 'Hide lobbies' : 'View lobbies'}
       </button>
 
       {open && (
-        <div className="rounded-xl border border-ink/10 bg-white/50 p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-widest text-ink/45">
-              Lobbies
-            </p>
+        <div className="border-t-2 border-ink">
+          <div className="flex items-baseline justify-between gap-2 border-b border-rule py-2">
+            <h2 className="font-headline text-xl font-semibold text-ink">Lobbies</h2>
             <button
               type="button"
               onClick={() => void load()}
               disabled={loading}
-              className="text-xs font-semibold text-ink/50 hover:text-ink disabled:opacity-40"
+              className="btn-text"
             >
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
           </div>
           {error && (
-            <p className="text-sm text-danger" role="alert">
+            <p className="py-3 text-sm italic text-accent" role="alert">
               {error}
             </p>
           )}
           {!error && !loading && lobbies.length === 0 && (
-            <p className="text-sm text-ink/50">No lobbies right now.</p>
+            <p className="py-3 text-sm italic text-muted">No lobbies right now.</p>
           )}
           {lobbies.length > 0 && (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-rule border-b border-rule">
               {lobbies.map((lobby) => (
                 <li key={lobby.code}>
                   <button
                     type="button"
                     onClick={() => onJoin(lobby.code)}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg bg-white/80 px-3 py-2 text-left ring-1 ring-ink/10 hover:ring-ember/40"
+                    className="group flex min-h-12 w-full items-center justify-between gap-3 py-2.5 text-left transition-colors hover:text-accent"
                   >
                     <span className="min-w-0">
-                      <span className="block font-code text-lg uppercase text-ink">
+                      <span className="block font-code text-lg uppercase text-ink group-hover:text-accent">
                         {lobby.code}
                       </span>
-                      <span className="block truncate text-xs text-ink/50">
+                      <span className="block truncate text-xs italic text-muted">
                         Host {lobby.hostName}
                         {phaseLabel(lobby.phase)}
                       </span>
                     </span>
-                    <span className="shrink-0 text-sm font-semibold text-ink/60">
+                    <span className="meta shrink-0 group-hover:text-accent">
                       {lobby.playerCount}{' '}
                       {lobby.playerCount === 1 ? 'player' : 'players'}
                     </span>

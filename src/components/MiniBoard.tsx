@@ -21,7 +21,7 @@ export function MiniBoard({
     .join(' ')
   const status = word && path ? 'Path highlighted' : '\u00a0'
   const highlight = word ? scorePopColorCss(word.length) : null
-  const stroke = highlight?.background ?? 'rgba(232, 93, 58, 0.85)'
+  const stroke = highlight?.background ?? '#d16b6b'
 
   return (
     <div className="w-full max-w-[11rem]">
@@ -39,8 +39,8 @@ export function MiniBoard({
               fill="none"
               stroke={stroke}
               strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
               vectorEffect="non-scaling-stroke"
               opacity={0.85}
             />
@@ -53,8 +53,8 @@ export function MiniBoard({
               return (
                 <div
                   key={`${r}-${c}`}
-                  className={`flex items-center justify-center rounded-md font-display text-sm font-semibold sm:rounded-lg sm:text-base ${
-                    active ? 'shadow-sm' : 'bg-tile text-ink/70'
+                  className={`flex items-center justify-center border font-headline text-sm font-semibold sm:text-base ${
+                    active ? 'border-ink' : 'border-rule bg-paper text-ink'
                   }`}
                   style={active && highlight ? highlight : undefined}
                 >
@@ -66,7 +66,7 @@ export function MiniBoard({
         </div>
       </div>
       {/* Fixed height so selecting a word never resizes the preview card */}
-      <p className="mt-1.5 h-4 text-center text-[10px] text-ink/45">{status}</p>
+      <p className="meta mt-1.5 h-4 text-center text-[10px]">{status}</p>
     </div>
   )
 }

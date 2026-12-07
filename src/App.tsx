@@ -25,8 +25,12 @@ function MatchView() {
       <div className="flex shrink-0 grow basis-[19rem] flex-col items-center justify-center py-1 [container-type:size] short:min-w-0 short:basis-0 short:self-stretch">
         {phase === 'countdown' ? (
           <>
-            <p className="font-display text-5xl text-ember sm:text-6xl">Ready</p>
-            <p className="mt-2 text-ink/60">Board drops in…</p>
+            <p className="font-masthead text-5xl font-black tracking-tight text-accent sm:text-6xl">
+              Ready
+            </p>
+            <p className="mt-3 border-t border-rule pt-2 font-headline text-lg italic text-muted">
+              Board drops in…
+            </p>
           </>
         ) : (
           <Board />

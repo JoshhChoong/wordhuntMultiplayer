@@ -12,16 +12,14 @@ const MAX_MISSED_SHOWN = 60
 const SWIPE_MIN_PX = 48
 
 function Heading({ children, gap = 'mb-2' }: { children: ReactNode; gap?: string }) {
-  return (
-    <h2 className={`${gap} text-xs font-semibold uppercase tracking-widest text-ink/50`}>
-      {children}
-    </h2>
-  )
+  return <h2 className={`${gap} section-head first-letter:uppercase`}>{children}</h2>
 }
 
 function Tag({ children, color }: { children: ReactNode; color: string }) {
   return (
-    <span className={`ml-2 text-[10px] font-bold uppercase tracking-wide ${color}`}>
+    <span
+      className={`ml-2 inline-block px-1.5 py-0.5 align-middle font-mono text-[10px] leading-none font-semibold tracking-[0.08em] uppercase ${color}`}
+    >
       {children}
     </span>
   )
@@ -98,38 +96,42 @@ export function MatchResults() {
     const key = `${index}:${entry.playerId}`
     const expanded = !collapsed.has(key)
     return (
-      <li key={entry.playerId} className="rounded-xl bg-white/70 px-3 py-3 sm:px-4">
+      <li key={entry.playerId} className="py-3">
         <button
           type="button"
-          className="flex w-full min-h-12 items-center gap-3 text-left"
+          className="group flex w-full min-h-12 items-center gap-3 text-left"
           onClick={() => toggleWords(key)}
           aria-expanded={expanded}
         >
-          <span className="w-5 shrink-0 font-display text-lg text-ink/40 sm:w-6">
+          <span className="w-6 shrink-0 font-masthead text-2xl font-black text-muted sm:w-7">
             {place}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold text-ink underline-offset-2 hover:underline">
+            <p className="truncate font-headline text-lg font-semibold text-ink decoration-accent underline-offset-4 group-hover:underline">
               {entry.name}
               {entry.playerId === yourId ? ' (you)' : ''}
-              {entry.playerId === state.hostId && <Tag color="text-ember">Host</Tag>}
-              {entry.eliminated && <Tag color="text-danger">Eliminated</Tag>}
+              {entry.playerId === state.hostId && (
+                <Tag color="bg-accent text-paper">Host</Tag>
+              )}
+              {entry.eliminated && (
+                <Tag color="border border-accent text-accent">Eliminated</Tag>
+              )}
             </p>
-            <p className="truncate text-xs text-ink/50">
+            <p className="meta truncate">
               {entry.eliminated && entry.words.length === 0
                 ? 'Eliminated'
                 : `${entry.words.length} words`}
               {expanded ? ' · hide' : ' · show words'}
             </p>
           </div>
-          <span className="shrink-0 font-display text-lg tabular-nums text-ink sm:text-xl">
+          <span className="shrink-0 font-headline text-xl font-semibold tabular-nums text-ink sm:text-2xl">
             {entry.score}
           </span>
         </button>
         {expanded && (
-          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-ink/10 pt-3">
+          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-dashed border-rule pt-3">
             {entry.words.length === 0 ? (
-              <p className="text-xs text-ink/45">
+              <p className="text-xs italic text-muted">
                 {entry.eliminated ? 'Eliminated' : 'No words found'}
               </p>
             ) : (
@@ -142,15 +144,17 @@ export function MatchResults() {
   }
 
   return (
-    <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10">
+    <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10 md:max-w-4xl">
       <RoomHeader code={state.code} />
 
-      <header className="text-center">
-        <p className="font-display text-4xl text-ember sm:text-5xl">Victory!</p>
-        <p className="mt-3 text-base text-ink sm:text-lg">
+      <header className="border-b border-rule pb-5">
+        <p className="font-masthead text-center text-5xl leading-none font-black tracking-tight text-ink sm:text-6xl">
+          Victory!
+        </p>
+        <p className="mx-auto mt-4 max-w-xl border-t border-rule pt-4 text-center font-headline text-xl italic text-ink sm:text-2xl">
           {winner ? (
             <>
-              <span className="font-semibold">{winner.name}</span> takes the crown
+              <span className="font-semibold not-italic">{winner.name}</span> takes the crown
             </>
           ) : (
             'No survivors'
@@ -158,21 +162,17 @@ export function MatchResults() {
         </p>
       </header>
 
-      <div className="flex flex-col gap-2">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
         {!host ? (
-          <p className="rounded-xl bg-danger/10 px-4 py-3 text-center text-sm text-danger">
+          <p className="border-y border-accent px-4 py-3 text-center text-sm italic text-accent">
             No host detected. Please leave and create a new lobby
           </p>
         ) : host.id === yourId ? (
-          <button
-            type="button"
-            onClick={playAgain}
-            className="min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25"
-          >
+          <button type="button" onClick={playAgain} className="btn btn-primary">
             Return to lobby
           </button>
         ) : (
-          <p className="rounded-xl bg-ink/5 px-4 py-3 text-center text-sm text-ink/50">
+          <p className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted">
             Waiting for host to starta new game
           </p>
         )}
@@ -180,7 +180,7 @@ export function MatchResults() {
 
       {board && (
         <div
-          className="flex flex-col gap-6"
+          className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-x-0"
           // Swipe sideways to move between boards
           onTouchStart={(e) => {
             swipeStartX.current = e.changedTouches[0]?.clientX ?? null
@@ -196,18 +196,18 @@ export function MatchResults() {
           }}
         >
           {!singleBoard && (
-            <nav aria-label="Board selector">
-              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <nav aria-label="Board selector" className="md:col-span-2">
+              <div className="flex overflow-x-auto overscroll-x-contain border-y border-ink [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {boards.map((b, i) => (
                   <button
                     key={`${b.wave}-${i}`}
                     type="button"
                     onClick={() => selectBoard(i)}
                     aria-pressed={i === index}
-                    className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold transition ${
+                    className={`min-h-11 shrink-0 border-r border-rule px-4 font-mono text-xs font-semibold tracking-[0.08em] uppercase transition-colors last:border-r-0 ${
                       i === index
-                        ? 'bg-ink text-cream shadow-sm'
-                        : 'bg-white/70 text-ink/55 ring-1 ring-ink/10 hover:text-ink'
+                        ? 'bg-accent text-paper'
+                        : 'text-muted hover:bg-accent hover:text-paper'
                     }`}
                   >
                     Board {i + 1}
@@ -217,52 +217,54 @@ export function MatchResults() {
             </nav>
           )}
 
-          <section>
-            <Heading gap="mb-3">{boardLabel('leaderboard')}</Heading>
-            <p className="mb-2 text-xs text-ink/45">
+          <section className="md:border-r md:border-rule md:pr-6">
+            <Heading gap="mb-1">{boardLabel('leaderboard')}</Heading>
+            <p className="mb-1 text-sm italic text-muted">
               Words found on this board · tap a name to hide or show
             </p>
-            <ol className="flex flex-col gap-2">
+            <ol className="divide-y divide-rule border-b border-rule">
               {ranked.map((entry, i) => leaderboardRow(entry, i + 1))}
             </ol>
           </section>
 
-          <section>
-            <Heading>{boardLabel('preview')}</Heading>
-            <div className="flex min-h-[13.5rem] flex-col items-center gap-4 rounded-xl bg-white/60 p-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
-              <MiniBoard
-                board={board.board}
-                path={shownWord ? previewPath : null}
-                word={shownWord ?? undefined}
-              />
-              {/* Fixed height on phones so picking a word never shifts the lists below */}
-              <div className="h-24 w-full overflow-y-auto text-center sm:h-auto sm:max-h-44 sm:w-56 sm:text-left">
-                {shownWord ? (
-                  <>
-                    <p className="font-display text-base font-semibold uppercase tracking-wide text-ink">
-                      {shownWord}
-                    </p>
-                    {shownDefinition && (
-                      <p className="mt-1 text-xs text-ink/60">{shownDefinition}</p>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-xs text-ink/45">
-                    Select a found or missed word to highlight its path.
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {missed.length > 0 && (
+          <div className="flex flex-col gap-6 md:pl-6">
             <section>
-              <Heading>{boardLabel('missed words')}</Heading>
-              <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-white/50 p-3 sm:max-h-48">
-                {chips(missed)}
+              <Heading>{boardLabel('preview')}</Heading>
+              <div className="flex min-h-[13.5rem] flex-col items-center gap-4 border-b border-rule py-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
+                <MiniBoard
+                  board={board.board}
+                  path={shownWord ? previewPath : null}
+                  word={shownWord ?? undefined}
+                />
+                {/* Fixed height on phones so picking a word never shifts the lists below */}
+                <div className="h-24 w-full overflow-y-auto text-center sm:h-auto sm:max-h-44 sm:w-56 sm:text-left">
+                  {shownWord ? (
+                    <>
+                      <p className="font-headline text-xl font-semibold uppercase tracking-wide text-ink">
+                        {shownWord}
+                      </p>
+                      {shownDefinition && (
+                        <p className="mt-1 text-sm leading-snug text-ink">{shownDefinition}</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm italic text-muted">
+                      Select a found or missed word to highlight its path.
+                    </p>
+                  )}
+                </div>
               </div>
             </section>
-          )}
+
+            {missed.length > 0 && (
+              <section>
+                <Heading>{boardLabel('missed words')}</Heading>
+                <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain border-b border-rule pt-1 pb-3 sm:max-h-48">
+                  {chips(missed)}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
       )}
     </div>

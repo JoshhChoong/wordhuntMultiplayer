@@ -52,7 +52,7 @@ export function RoomCodeInput({
           ref={(el) => {
             inputs.current[i] = el
           }}
-          className="h-14 w-12 rounded-xl border border-ink/15 bg-white/80 text-center font-code text-2xl uppercase text-ink outline-none ring-ember/40 focus:ring-2 sm:h-14 sm:w-14"
+          className="field h-14 w-12 px-0 text-center font-code text-2xl uppercase sm:w-14"
           value={digit}
           maxLength={1}
           inputMode="text"

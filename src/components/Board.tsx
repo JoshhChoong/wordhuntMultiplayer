@@ -221,7 +221,7 @@ export function Board() {
 
   if (!board) {
     return (
-      <div className="flex aspect-square max-h-[min(100vw-2rem,28rem)] items-center justify-center rounded-2xl bg-ink/5 text-ink/40">
+      <div className="flex aspect-square max-h-[min(100vw-2rem,28rem)] items-center justify-center border border-dashed border-rule font-headline italic text-muted">
         Waiting for board…
       </div>
     )
@@ -252,20 +252,20 @@ export function Board() {
       {/* Fixed-height word strip — never grows/shrinks with feedback */}
       <div className="relative mb-2 h-16 shrink-0 overflow-hidden">
         {isSpectator && (
-          <div className="absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-center rounded-lg bg-ink/80 px-3 text-center text-xs font-semibold text-cream">
+          <div className="absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-center bg-ink px-3 text-center font-mono text-[11px] font-semibold tracking-[0.08em] text-paper uppercase">
             Spectator mode — watching live
           </div>
         )}
         {boardFlash && (
           <div
-            className="absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-center rounded-lg bg-ember px-3 text-center text-xs font-bold uppercase tracking-wide text-white shadow-lg shadow-ember/30"
+            className="absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-center border border-ink bg-accent px-3 text-center font-mono text-[11px] font-semibold tracking-[0.08em] text-paper uppercase"
             role="status"
           >
             New board — wave {state?.wave}
           </div>
         )}
         <p
-          className={`absolute inset-0 flex items-center justify-center text-center font-display text-xl uppercase tracking-wide text-ink sm:text-2xl ${
+          className={`absolute inset-0 flex items-center justify-center border-b border-rule text-center font-headline text-xl font-semibold uppercase tracking-wide text-ink sm:text-2xl ${
             feedback || boardFlash || isSpectator ? 'invisible' : ''
           }`}
         >
@@ -280,25 +280,25 @@ export function Board() {
           >
             {feedback.ok ? (
               <div
-                className="flex max-h-full w-full items-center justify-center gap-3 rounded-xl px-4 py-2 sm:gap-4"
+                className="flex max-h-full w-full items-center justify-center gap-3 px-4 py-2 sm:gap-4"
                 style={feedbackStyle ?? undefined}
               >
-                <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
+                <span className="font-headline text-xl font-bold uppercase tracking-wide sm:text-2xl">
                   {feedback.word}
                 </span>
-                <span className="font-display text-2xl font-bold tabular-nums sm:text-3xl">
+                <span className="font-headline text-2xl font-bold tabular-nums sm:text-3xl">
                   +{feedback.points ?? 0}
                 </span>
               </div>
             ) : (
               <div
-                className="flex max-h-full w-full flex-col items-center justify-center rounded-xl px-4 py-1.5"
+                className="flex max-h-full w-full flex-col items-center justify-center px-4 py-1.5"
                 style={feedbackStyle ?? undefined}
               >
-                <span className="font-display text-xl font-bold uppercase tracking-wide sm:text-2xl">
+                <span className="font-headline text-xl font-bold uppercase tracking-wide sm:text-2xl">
                   {feedback.word}
                 </span>
-                <span className="text-xs font-semibold uppercase tracking-wider opacity-95 sm:text-sm">
+                <span className="font-mono text-[11px] font-semibold tracking-[0.08em] uppercase opacity-95 sm:text-xs">
                   {feedback.reason ?? 'Invalid'}
                 </span>
               </div>
@@ -330,14 +330,15 @@ export function Board() {
             <polyline
               points={svgPoints}
               fill="none"
-              stroke="rgba(232, 93, 58, 0.85)"
+              stroke="#d16b6b"
+              strokeOpacity={0.85}
               strokeWidth={5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
             />
           )}
           {pathGeoms.map((g, i) => (
-            <circle key={i} cx={g.cx} cy={g.cy} r={7} fill="#E85D3A" />
+            <rect key={i} x={g.cx - 6} y={g.cy - 6} width={12} height={12} fill="#d16b6b" />
           ))}
         </svg>
 
@@ -352,10 +353,10 @@ export function Board() {
                   ref={(el) => {
                     tileEls.current[i] = el
                   }}
-                  className={`flex items-center justify-center rounded-xl font-display text-[clamp(1.25rem,6vw,1.875rem)] font-semibold shadow-sm sm:rounded-2xl ${
+                  className={`flex items-center justify-center border border-ink font-headline text-[clamp(1.25rem,6vw,1.875rem)] font-semibold ${
                     active
-                      ? 'scale-[1.04] bg-ember text-white'
-                      : 'bg-tile text-ink'
+                      ? 'scale-[1.04] bg-accent text-paper'
+                      : 'bg-paper text-ink'
                   } ${isSpectator ? 'opacity-70' : ''}`}
                 >
                   {letter}

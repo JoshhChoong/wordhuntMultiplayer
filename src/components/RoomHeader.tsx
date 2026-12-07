@@ -1,21 +1,24 @@
 import { useGameStore } from '../store/gameStore'
 
-/** Top row of the lobby and results screens: the way out, and the code to share. */
+/** Masthead of the lobby and results screens: the way out, the title, and the code to share. */
 export function RoomHeader({ code }: { code: string }) {
   const goHome = useGameStore((s) => s.goHome)
   return (
-    <div className="flex items-start justify-between gap-4">
+    <header className="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-b-4 border-double border-ink pb-3">
       <button
         type="button"
         onClick={goHome}
-        className="min-h-11 min-w-11 -ml-2 rounded-lg px-2 text-sm text-ink/50 hover:text-ink"
+        className="btn-text min-h-11 justify-self-start text-left"
       >
         ← Leave
       </button>
-      <div className="shrink-0 text-right">
-        <p className="text-xs uppercase tracking-widest text-ink/45">Room code</p>
-        <p className="font-code text-3xl uppercase text-ink sm:text-4xl">{code}</p>
+      <p className="font-masthead text-[clamp(1.5rem,7vw,2.5rem)] leading-none font-black tracking-tight whitespace-nowrap text-ink">
+        Word Hunt
+      </p>
+      <div className="shrink-0 justify-self-end text-right">
+        <p className="meta text-[10px]">Room code</p>
+        <p className="font-code text-xl uppercase text-ink sm:text-2xl">{code}</p>
       </div>
-    </div>
+    </header>
   )
 }

@@ -90,24 +90,22 @@ export function EliminationHud() {
   return (
     // overflow-x clip: absolute +N chips must never create a page scrollbar (that shifts the grid)
     <div className="relative mx-auto flex min-h-0 w-full max-w-lg flex-col gap-2 overflow-x-clip sm:gap-3">
-      <div className="flex h-[3.25rem] shrink-0 items-center gap-2 sm:h-14 sm:gap-3">
+      <div className="flex h-[3.25rem] shrink-0 items-center gap-2 border-b-4 border-double border-ink sm:h-14 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
+          <p className="meta text-[10px] sm:text-[11px]">
             {isCountdown ? 'Get ready' : `Wave ${state.wave}`}
           </p>
           <p
-            className={`font-display text-2xl leading-none tabular-nums sm:text-3xl ${
-              inDangerZone ? 'animate-pulse text-danger' : 'text-ink'
+            className={`font-headline text-2xl leading-none font-semibold tabular-nums sm:text-3xl ${
+              inDangerZone ? 'animate-pulse text-accent' : 'text-ink'
             }`}
           >
             {isCountdown ? remainingSec : `${remainingSec}s`}
           </p>
         </div>
         <div className="relative min-w-0 flex-1 overflow-hidden text-right">
-          <p className="text-[10px] uppercase tracking-widest text-ink/45 sm:text-xs">
-            Score
-          </p>
-          <p className="font-display text-2xl leading-none tabular-nums text-ink sm:text-3xl">
+          <p className="meta text-[10px] sm:text-[11px]">Score</p>
+          <p className="font-headline text-2xl leading-none font-semibold tabular-nums text-ink sm:text-3xl">
             {you?.score ?? 0}
           </p>
           {/* Float over score — never participates in layout */}
@@ -119,10 +117,10 @@ export function EliminationHud() {
         </div>
       </div>
 
-      <div className="h-1.5 shrink-0 overflow-hidden rounded-full bg-ink/10">
+      <div className="h-1.5 shrink-0 overflow-hidden bg-rule">
         <div
-          className={`h-full rounded-full transition-[width] duration-100 ${
-            inDangerZone ? 'bg-danger' : 'bg-ember'
+          className={`h-full transition-[width] duration-100 ${
+            inDangerZone ? 'bg-accent' : 'bg-ink'
           }`}
           style={{ width: `${Math.max(0, Math.min(100, waveProgress * 100))}%` }}
         />
@@ -131,21 +129,21 @@ export function EliminationHud() {
       <div className="relative flex h-6 shrink-0 items-center gap-2 overflow-hidden sm:h-8">
         {danger && !isCountdown ? (
           <p
-            className={`truncate text-xs sm:text-sm ${
-              inDangerZone ? 'font-semibold text-danger' : 'text-ink/55'
+            className={`truncate text-xs italic sm:text-sm ${
+              inDangerZone ? 'font-semibold text-accent' : 'text-muted'
             }`}
           >
             Danger: {danger.name}
           </p>
         ) : (
-          <p className="text-xs text-ink/45 sm:text-sm">{aliveCount} alive</p>
+          <p className="text-xs italic text-muted sm:text-sm">{aliveCount} alive</p>
         )}
       </div>
 
       {/* Two per row above the board (ranked left to right, then down), one per row
           beside it. Always visible; on a screen too short for every row it scrolls,
           so the wave timer and the board both stay on screen */}
-      <ul className="grid min-h-8 grid-cols-2 gap-1 overflow-x-clip overflow-y-auto short:grid-cols-1">
+      <ul className="grid min-h-8 grid-cols-2 gap-x-3 overflow-x-clip overflow-y-auto border-t border-ink short:grid-cols-1">
         {ranked.map((p) => {
           const selfPulse = p.id === yourId ? youDangerPulse : null
           const flash = flashByPlayer.get(p.id)
@@ -155,7 +153,7 @@ export function EliminationHud() {
             <li
               // A new flash remounts the row, which restarts its animation
               key={flash ? `${p.id}-${flash.id}` : p.id}
-              className={`relative flex h-8 items-center justify-between gap-2 overflow-hidden rounded-lg px-3 text-sm sm:h-10 short:max-sm:h-9 ${
+              className={`relative flex h-8 items-center justify-between gap-2 overflow-hidden border-b border-rule px-2 text-sm sm:h-10 short:max-sm:h-9 ${
                 flash
                   ? WORD_FLASH[flash.tier]
                   : selfPulse === 'urgent'
@@ -163,8 +161,8 @@ export function EliminationHud() {
                     : selfPulse === 'warn'
                       ? 'you-danger-pulse'
                       : p.status === 'eliminated'
-                        ? 'bg-ink/5 text-ink/40'
-                        : 'bg-white/50 text-ink'
+                        ? 'text-muted'
+                        : 'text-ink'
               }`}
             >
               {/* Only the name gives way in a narrow cell: the markers always show */}

@@ -36,7 +36,7 @@ export function Lobby() {
   if (!state) {
     return (
       <div className="mx-auto flex min-h-(--app-height) max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-ink/70">
+        <p className="font-headline text-2xl italic text-ink">
           {connecting && connected
             ? 'Joining…'
             : error && !connecting
@@ -44,7 +44,7 @@ export function Lobby() {
               : 'Connecting…'}
         </p>
         {partyHost && (
-          <p className="break-all text-xs text-ink/40">Server: {partyHost}</p>
+          <p className="meta break-all normal-case">Server: {partyHost}</p>
         )}
         {roomCode && (
           <p className="font-code text-2xl uppercase text-ink">
@@ -52,22 +52,18 @@ export function Lobby() {
           </p>
         )}
         {error && (
-          <p className="text-sm text-danger" role="alert">
+          <p className="text-sm italic text-accent" role="alert">
             {error}
           </p>
         )}
-        <div className="flex w-full flex-col gap-2">
-          <button
-            type="button"
-            onClick={retryConnect}
-            className="min-h-12 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-cream"
-          >
+        <div className="flex w-full flex-col gap-3 border-t border-rule pt-4">
+          <button type="button" onClick={retryConnect} className="btn btn-ink">
             Retry
           </button>
           <button
             type="button"
             onClick={goHome}
-            className="min-h-11 text-sm font-semibold text-ink/50"
+            className="btn-text min-h-11 self-center"
           >
             Back to Home
           </button>
@@ -81,72 +77,73 @@ export function Lobby() {
   const enoughPlayers = state.players.length >= 2
 
   return (
-    <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10">
+    <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10 md:max-w-3xl">
       <RoomHeader code={state.code} />
 
       <button
         type="button"
         onClick={() => void onCopyInvite()}
         aria-live="polite"
-        className={`min-h-12 w-full rounded-xl border px-4 py-3 text-sm font-semibold transition ${
-          copied
-            ? 'border-[#7eb8a8] bg-[#c5e8dc] text-[#146b5a]'
-            : 'border-ink/15 bg-white/70 text-ink hover:bg-white'
-        }`}
+        className={`btn w-full ${copied ? 'btn-primary' : 'btn-outline'}`}
       >
         {copied ? 'Copied!' : 'Copy Invite Link'}
       </button>
 
-      <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink/50">
-          Players ({state.players.length}/{MAX_PLAYERS})
-        </h2>
-        <ul className="flex flex-col gap-2">
-          {state.players.map((p) => {
-            const canKick = isHost && p.id !== yourId
-            return (
-              <li
-                key={p.id}
-                className={`flex min-h-12 items-center justify-between gap-2 rounded-xl px-4 py-3 ${
-                  p.id === state.hostId
-                    ? 'bg-ember/20 ring-1 ring-ember/30'
-                    : 'bg-white/60'
-                }`}
-              >
-                <span className="min-w-0 truncate font-medium text-ink">
-                  {p.name}
-                  {p.id === yourId ? ' (you)' : ''}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {p.id === state.hostId && (
-                    <span className="rounded-md bg-ember px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                      Host
-                    </span>
-                  )}
-                  {canKick && (
-                    <button
-                      type="button"
-                      onClick={() => kickPlayer(p.id)}
-                      className="rounded-lg border border-danger/30 bg-danger/10 px-2.5 py-1 text-xs font-semibold text-danger hover:bg-danger/20"
-                      aria-label={`Kick ${p.name}`}
-                    >
-                      Kick
-                    </button>
-                  )}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-0 md:divide-x md:divide-rule">
+        <section className="md:pr-6">
+          <h2 className="section-head flex items-baseline justify-between gap-2">
+            Players
+            <span className="meta">
+              {state.players.length}/{MAX_PLAYERS}
+            </span>
+          </h2>
+          <ul className="mt-2 divide-y divide-rule border-y border-rule">
+            {state.players.map((p) => {
+              const canKick = isHost && p.id !== yourId
+              return (
+                <li
+                  key={p.id}
+                  className={`flex min-h-12 items-center justify-between gap-2 py-2.5 ${
+                    p.id === state.hostId ? 'border-l-2 border-l-accent pl-3' : ''
+                  }`}
+                >
+                  <span className="min-w-0 truncate font-medium text-ink">
+                    {p.name}
+                    {p.id === yourId ? (
+                      <span className="italic text-muted"> (you)</span>
+                    ) : (
+                      ''
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {p.id === state.hostId && <span className="badge">Host</span>}
+                    {canKick && (
+                      <button
+                        type="button"
+                        onClick={() => kickPlayer(p.id)}
+                        className="border border-ink px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-ink uppercase transition-colors hover:bg-accent hover:text-paper"
+                        aria-label={`Kick ${p.name}`}
+                      >
+                        Kick
+                      </button>
+                    )}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
 
-      <LobbyChat />
+        <div className="md:pl-6">
+          <LobbyChat />
+        </div>
+      </div>
 
       <button
         type="button"
         disabled={!isHost || !enoughPlayers}
         onClick={startMatch}
-        className="mt-auto min-h-12 rounded-xl bg-ember px-4 py-3.5 text-base font-semibold text-white shadow-lg shadow-ember/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-ink/20 disabled:shadow-none"
+        className="btn btn-primary mt-auto"
       >
         {!host
           ? 'No host detected'
@@ -158,7 +155,7 @@ export function Lobby() {
       </button>
 
       {error && (
-        <p className="text-center text-sm text-danger" role="alert">
+        <p className="text-center text-sm italic text-accent" role="alert">
           {error}
         </p>
       )}

@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Fraunces", "Georgia", serif;
-  --font-sans: "Nunito Sans", "Segoe UI", sans-serif;
-  --font-code: "Chakra Petch", "Consolas", "ui-monospace", monospace;
+  --font-masthead: "Playfair Display", "Georgia", serif;
+  --font-headline: "Newsreader", "Georgia", serif;
+  --font-serif: "Source Serif 4", "Georgia", "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Consolas", "ui-monospace", monospace;
 
-  --color-cream: #f3efe6;
-  --color-ink: #1c2a24;
-  --color-ember: #e85d3a;
-  --color-forest: #2f6b4f;
-  --color-danger: #c62828;
-  --color-tile: #faf7f0;
+  /* Newsprint palette — flat fills only: no gradients, shadows or rounded corners */
+  --color-paper: #f6f4f2;
+  --color-ink: #343a40;
+  --color-muted: #6f7882;
+  --color-rule: #d2d6db;
+  --color-accent: #d16b6b;
 }
 
 /* Wide but not tall (laptops, landscape phones and tablets): too short to stack
@@ -48,32 +49,45 @@
       env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
 
+  /* Flat newsprint: square corners and no drop shadows on anything */
+  *,
+  ::before,
+  ::after {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   body {
     margin: 0;
-    font-family: var(--font-sans);
+    font-family: var(--font-serif);
     color: var(--color-ink);
-    /* iPhone Safari fills the strip behind its bottom toolbar with this colour (white
-       when there is none), so it is the shade the gradient ends on at the bottom */
-    background:
-      radial-gradient(ellipse 120% 80% at 10% -10%, #ffe8d6 0%, transparent 55%),
-      radial-gradient(ellipse 90% 70% at 100% 0%, #d9efe4 0%, transparent 50%),
-      linear-gradient(165deg, #f3efe6 0%, #e8e2d4 48%, #dfece6 100%) #e0ebe4;
-    background-attachment: fixed;
+    /* iPhone Safari also fills the strip behind its bottom toolbar with this colour */
+    background: var(--color-paper);
     -webkit-font-smoothing: antialiased;
     /* Reduce accidental double-tap zoom on controls */
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
 
-  .font-display {
-    font-family: var(--font-display);
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-paper);
+  }
+
+  .font-masthead {
+    font-family: var(--font-masthead);
+    font-feature-settings: "lnum";
+  }
+
+  .font-headline {
+    font-family: var(--font-headline);
     font-optical-sizing: auto;
   }
 
-  /* Blocky, high-legibility room codes */
+  /* Typeset room codes */
   .font-code {
-    font-family: var(--font-code);
-    font-weight: 700;
+    font-family: var(--font-mono);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.18em;
   }
@@ -86,10 +100,69 @@
     font-size: 16px;
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+  }
+
   button,
   a,
   [role='button'] {
     touch-action: manipulation;
+  }
+}
+
+@layer components {
+  /* Bylines, labels and other metadata */
+  .meta {
+    @apply font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase;
+  }
+
+  /* Section title sitting on a heavy rule */
+  .section-head {
+    @apply border-t-2 border-ink pt-2 font-headline text-xl leading-tight font-semibold text-ink;
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center border border-ink px-4 py-3 font-mono text-xs font-semibold tracking-[0.08em] uppercase transition-colors disabled:cursor-not-allowed disabled:border-rule disabled:bg-transparent disabled:text-muted;
+  }
+
+  /* Fills — use alongside .btn */
+  .btn-primary {
+    @apply bg-accent text-paper enabled:hover:bg-ink;
+  }
+
+  .btn-ink {
+    @apply bg-ink text-paper enabled:hover:bg-accent;
+  }
+
+  .btn-outline {
+    @apply bg-transparent text-ink enabled:hover:bg-accent enabled:hover:text-paper;
+  }
+
+  /* Unboxed text control, like a "continued on" line */
+  .btn-text {
+    @apply font-mono text-xs font-medium tracking-[0.08em] text-muted uppercase underline decoration-rule underline-offset-4 transition-colors hover:text-accent hover:decoration-accent disabled:opacity-40;
+  }
+
+  .badge {
+    @apply inline-block bg-accent px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold tracking-[0.08em] text-paper uppercase;
+  }
+
+  .field {
+    @apply border border-ink bg-paper px-3 font-mono text-base text-ink outline-none transition-colors focus:border-accent focus:outline-1 focus:outline-offset-0 focus:outline-accent disabled:border-rule disabled:text-muted;
+  }
+
+  /* Classic drop cap on lead editorial copy */
+  .drop-cap::first-letter {
+    float: left;
+    margin: 0.06em 0.1em 0 0;
+    font-family: var(--font-masthead);
+    font-size: 3.4em;
+    font-weight: 900;
+    line-height: 0.8;
+    color: var(--color-accent);
   }
 }
 
@@ -146,25 +219,25 @@
 @keyframes you-danger-pulse {
   0%,
   100% {
-    background-color: rgb(198 40 40 / 0.1);
-    color: var(--color-danger);
+    background-color: transparent;
+    color: var(--color-accent);
   }
   50% {
-    background-color: rgb(198 40 40 / 0.28);
-    color: var(--color-danger);
+    background-color: var(--color-accent);
+    color: var(--color-paper);
   }
 }
 
-/* Urgent warning in the final 10s — darker red */
+/* Urgent warning in the final 10s — red and ink alternate */
 @keyframes you-danger-pulse-urgent {
   0%,
   100% {
-    background-color: rgb(120 16 16 / 0.22);
-    color: #7a1010;
+    background-color: var(--color-accent);
+    color: var(--color-paper);
   }
   50% {
-    background-color: rgb(120 16 16 / 0.55);
-    color: #5c0c0c;
+    background-color: var(--color-ink);
+    color: var(--color-paper);
   }
 }
 

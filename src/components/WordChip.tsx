@@ -13,11 +13,11 @@ export function WordChip({
   onHighlight?: (word: string | null) => void
 }) {
   const style = scorePopColorCss(word.length)
-  const className = `rounded-md px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
+  const className = `px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] outline-offset-1 ${
     interactive
-      ? 'cursor-pointer transition ring-offset-1 hover:ring-2 hover:ring-ember/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember'
+      ? 'cursor-pointer transition hover:outline-1 hover:outline-ink focus-visible:outline-2 focus-visible:outline-accent'
       : ''
-  } ${active ? 'ring-2 ring-ember' : ''}`
+  } ${active ? 'outline-2 outline-accent hover:outline-2 hover:outline-accent' : ''}`
 
   if (!interactive) {
     return (
