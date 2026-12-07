@@ -125,4 +125,6 @@ export interface ScorePop {
 export const WAVE_DURATION_MS = 60_000
 export const COUNTDOWN_MS = 3_000
 export const MIN_BOARD_WORDS = 40
+/** Every board holds at least this many words of exactly seven letters */
+export const MIN_SEVEN_LETTER_WORDS = 2
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ' // excludes I, O, L

@@ -10,7 +10,11 @@ import {
 import { createRoomCode } from './roomCode'
 import { findWordPath, solveBoard, validatePath } from './solver'
 import { Trie } from './trie'
-import { ROOM_CODE_ALPHABET } from './types'
+import {
+  MIN_BOARD_WORDS,
+  MIN_SEVEN_LETTER_WORDS,
+  ROOM_CODE_ALPHABET,
+} from './types'
 
 /** Tiny fixture board:
  *  C A T S
@@ -180,6 +184,30 @@ describe('board friendliness', () => {
     const rate = withS / n
     expect(rate).toBeGreaterThan(0.7)
     expect(rate).toBeLessThanOrEqual(0.95)
+  })
+
+  it('dealBoard can be told whether to include an S', () => {
+    for (let i = 0; i < 100; i++) {
+      const withS = dealBoard(true)
+      const withoutS = dealBoard(false)
+      expect(boardHasLetter(withS, 'S')).toBe(true)
+      expect(boardHasLetter(withoutS, 'S')).toBe(false)
+      expect(hasVowelInEvery3x3(withS)).toBe(true)
+      expect(hasVowelInEvery3x3(withoutS)).toBe(true)
+    }
+  })
+
+  it('generateValidBoard deals at least two seven-letter words', () => {
+    for (let i = 0; i < 200; i++) {
+      const { board, words } = generateValidBoard()
+      const sevens = words.filter((w) => w.length === 7)
+      expect(sevens.length).toBeGreaterThanOrEqual(MIN_SEVEN_LETTER_WORDS)
+      expect(words.length).toBeGreaterThanOrEqual(MIN_BOARD_WORDS)
+      expect(words).toEqual(solveBoard(board))
+      for (const word of sevens) {
+        expect(findWordPath(board, word), word).not.toBeNull()
+      }
+    }
   })
 
   it('generateValidBoard stays friendly', () => {
