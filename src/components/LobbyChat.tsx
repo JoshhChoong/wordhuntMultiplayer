@@ -8,11 +8,15 @@ export function LobbyChat() {
   const connected = useGameStore((s) => s.connected)
   const sendChat = useGameStore((s) => s.sendChat)
   const [text, setText] = useState('')
-  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
+  // Scroll only the message list — scrollIntoView walks ancestors and pulls the
+  // whole mobile page down when a message arrives.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    const list = listRef.current
+    if (!list) return
+    list.scrollTop = list.scrollHeight
   }, [chat.length])
 
   const submit = () => {
@@ -20,7 +24,8 @@ export function LobbyChat() {
     if (!trimmed) return
     sendChat(trimmed)
     setText('')
-    inputRef.current?.focus()
+    // preventScroll: keep the keyboard up without jumping the lobby layout
+    inputRef.current?.focus({ preventScroll: true })
   }
 
   const onSubmit = (e: FormEvent) => {
@@ -32,7 +37,10 @@ export function LobbyChat() {
   return (
     <section className="flex min-h-[12rem] flex-col">
       <h2 className="section-head border-b border-b-rule pb-2">Lobby chat</h2>
-      <div className="flex max-h-48 min-h-[8rem] flex-1 flex-col gap-2 overflow-y-auto overscroll-contain py-3">
+      <div
+        ref={listRef}
+        className="flex max-h-48 min-h-[8rem] flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain py-3 [overflow-anchor:none]"
+      >
         {chat.length === 0 ? (
           <p className="text-sm italic text-muted">
             {connected ? 'Say hi while you wait…' : 'Connecting…'}
@@ -58,7 +66,6 @@ export function LobbyChat() {
             ),
           )
         )}
-        <div ref={bottomRef} />
       </div>
       <form onSubmit={onSubmit} className="flex gap-2 border-t border-rule pt-3">
         <input

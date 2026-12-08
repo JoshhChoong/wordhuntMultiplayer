@@ -303,13 +303,16 @@
 }
 
 .word-flash-mint {
-  animation: word-flash-mint 0.4s ease-in-out 5;
+  /* 5-letter: one blink at 1/sec */
+  animation: word-flash-mint 1s ease-in-out 1;
 }
 
 .word-flash-forest {
-  animation: word-flash-forest 0.4s ease-in-out 5;
+  /* 6-letter: one blink at 1/sec */
+  animation: word-flash-forest 1s ease-in-out 1;
 }
 
 .word-flash-cyan {
-  animation: word-flash-cyan 0.4s ease-in-out 5;
+  /* 7+: two blinks at 2/sec */
+  animation: word-flash-cyan 0.5s ease-in-out 2;
 }
