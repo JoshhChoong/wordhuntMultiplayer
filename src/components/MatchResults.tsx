@@ -255,7 +255,9 @@ export function MatchResults() {
           )}
 
           <section className="md:border-r md:border-rule md:pr-6">
-            <Heading gap="mb-1">{boardLabel('leaderboard')}</Heading>
+            <Heading gap="mb-1">
+              {dailyMode ? 'Your words' : boardLabel('leaderboard')}
+            </Heading>
             <ol className="divide-y divide-rule border-b border-rule">
               {ranked.map((entry, i) => leaderboardRow(entry, i + 1))}
             </ol>
