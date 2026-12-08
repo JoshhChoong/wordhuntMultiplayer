@@ -3,7 +3,7 @@ import { useGameStore } from '../store/gameStore'
 /** Masthead of the lobby and results screens: the way out, the title, and the code to share. */
 export function RoomHeader({
   code,
-  title = 'Word Hunt',
+  title = 'Word Hunters',
 }: {
   code: string
   title?: string

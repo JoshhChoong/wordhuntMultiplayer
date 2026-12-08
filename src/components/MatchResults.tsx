@@ -170,7 +170,7 @@ export function MatchResults() {
           </button>
         ) : (
           <p className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted">
-            Waiting for host to starta new game
+            Waiting for host to start a new game
           </p>
         )}
       </div>

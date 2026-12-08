@@ -458,7 +458,7 @@ export default {
     }
     return (
       (await routePartykitRequest(request, env)) ||
-      new Response('Word Hunt PartyServer', { status: 200 })
+      new Response('Word Hunters PartyServer', { status: 200 })
     )
   },
 } satisfies ExportedHandler<Env>
