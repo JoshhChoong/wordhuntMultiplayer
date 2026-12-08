@@ -78,8 +78,51 @@ export function scoreBucketMin(
   return Math.max(0, Math.floor(Math.max(0, score) / bucketSize) * bucketSize)
 }
 
-export function dailyShareMessage(score: number): string {
-  return `I got a score of ${score}. Think you can do better? Try the daily challenge at - https://${DAILY_SHARE_HOST}${DAILY_PATH}`
+/** Share-card length tiers: 3, 4, 5, 6, and 7+ letters. */
+const SHARE_LENGTH_TIERS: Array<{ emoji: string; min: number; max: number }> = [
+  { emoji: '🩵', min: 3, max: 3 },
+  { emoji: '🌲', min: 4, max: 4 },
+  { emoji: '🍀', min: 5, max: 5 },
+  { emoji: '🟡', min: 6, max: 6 },
+  { emoji: '🟠', min: 7, max: Infinity },
+]
+
+export function countWordsByShareTier(words: string[]): number[] {
+  return SHARE_LENGTH_TIERS.map(({ min, max }) =>
+    words.reduce((n, word) => {
+      const len = word.length
+      return len >= min && len <= max ? n + 1 : n
+    }, 0),
+  )
+}
+
+function formatShareScore(score: number): string {
+  return Math.max(0, Math.floor(score)).toLocaleString('en-US')
+}
+
+function wordCountLabel(count: number): string {
+  return count === 1 ? '1 word' : `${count} words`
+}
+
+/** Clipboard share card for a finished daily run. */
+export function dailyShareMessage(args: {
+  score: number
+  date?: string
+  wordsFound?: string[]
+}): string {
+  const date = args.date ?? dailyDateKey()
+  const counts = countWordsByShareTier(args.wordsFound ?? [])
+  const lines = SHARE_LENGTH_TIERS.map(
+    (tier, i) => `${tier.emoji} ${wordCountLabel(counts[i] ?? 0)}`,
+  )
+  return [
+    `Word Hunters #${date}`,
+    `Daily Score: ${formatShareScore(args.score)}`,
+    '',
+    ...lines,
+    '',
+    `${DAILY_SHARE_HOST}${DAILY_PATH}`,
+  ].join('\n')
 }
 
 export function dailyChallengeUrl(origin?: string): string {

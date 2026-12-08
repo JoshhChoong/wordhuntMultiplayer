@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bucketsFromCounts,
+  countWordsByShareTier,
   dailyShareMessage,
   generateDailyBoard,
   isDailyChallengePath,
@@ -39,12 +40,41 @@ describe('daily challenge', () => {
     expect(scoreBucketMin(2400)).toBe(2000)
   })
 
-  it('formats a share message without an em dash', () => {
-    const text = dailyShareMessage(2400)
-    expect(text).toBe(
-      'I got a score of 2400. Think you can do better? Try the daily challenge at - https://wordhunters.online/daily-challenge',
+  it('counts words into share length tiers', () => {
+    const words = [
+      ...'a'.repeat(1).split('').map(() => 'cat'),
+      ...'a'.repeat(2).split('').map(() => 'door'),
+      ...'a'.repeat(5).split('').map(() => 'apple'),
+      ...'a'.repeat(8).split('').map(() => 'orange'),
+      ...'a'.repeat(14).split('').map(() => 'bananas'),
+    ]
+    expect(countWordsByShareTier(words)).toEqual([1, 2, 5, 8, 14])
+  })
+
+  it('formats a share card with score and length tiers', () => {
+    const words = [
+      ...'a'.repeat(1).split('').map(() => 'cat'),
+      ...'a'.repeat(2).split('').map(() => 'door'),
+      ...'a'.repeat(5).split('').map(() => 'apple'),
+      ...'a'.repeat(8).split('').map(() => 'orange'),
+      ...'a'.repeat(14).split('').map(() => 'bananas'),
+    ]
+    expect(
+      dailyShareMessage({ date: '2026-12-08', score: 12450, wordsFound: words }),
+    ).toBe(
+      [
+        'Word Hunters #2026-12-08',
+        'Daily Score: 12,450',
+        '',
+        '🩵 1 word',
+        '🌲 2 words',
+        '🍀 5 words',
+        '🟡 8 words',
+        '🟠 14 words',
+        '',
+        'wordhunters.online/daily-challenge',
+      ].join('\n'),
     )
-    expect(text).not.toContain('\u2014')
   })
 
   it('detects the daily challenge path', () => {

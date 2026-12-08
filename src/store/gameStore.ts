@@ -538,11 +538,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   shareDailyResult: async () => {
-    const score =
-      get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score ??
-      loadDailyResult(get().dailyDate ?? dailyDateKey())?.score ??
-      0
-    const text = dailyShareMessage(score)
+    const date = get().dailyDate ?? dailyDateKey()
+    const saved = loadDailyResult(date)
+    const you = get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)
+    const text = dailyShareMessage({
+      date,
+      score: you?.score ?? saved?.score ?? 0,
+      wordsFound: you?.wordsFound ?? saved?.wordsFound ?? [],
+    })
     try {
       await navigator.clipboard.writeText(text)
       return true
