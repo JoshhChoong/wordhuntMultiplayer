@@ -42,7 +42,7 @@ describe('daily challenge', () => {
   it('formats a share message without an em dash', () => {
     const text = dailyShareMessage(2400)
     expect(text).toBe(
-      'I got a score of 2400. Think you can do better? try the daily challenge at - wordhunters.online/daily-challenge',
+      'I got a score of 2400. Think you can do better? Try the daily challenge at - https://wordhunters.online/daily-challenge',
     )
     expect(text).not.toContain('\u2014')
   })

@@ -79,7 +79,7 @@ export function scoreBucketMin(
 }
 
 export function dailyShareMessage(score: number): string {
-  return `I got a score of ${score}. Think you can do better? try the daily challenge at - ${DAILY_SHARE_HOST}${DAILY_PATH}`
+  return `I got a score of ${score}. Think you can do better? Try the daily challenge at - https://${DAILY_SHARE_HOST}${DAILY_PATH}`
 }
 
 export function dailyChallengeUrl(origin?: string): string {
