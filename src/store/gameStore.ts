@@ -457,7 +457,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
           yourId: DAILY_PLAYER_ID,
           state: restored.state,
           boardSnapshots: restored.boardSnapshots,
-          screen: 'dailyStats',
+          // First end screen (board/words); "See how you did" opens stats
+          screen: 'match',
           connected: true,
           error: null,
           dailyStatsLoading: true,
