@@ -61,12 +61,9 @@ export function Home() {
     <div className="mx-auto flex min-h-(--app-height) max-w-md flex-col justify-center gap-8 px-5 py-8 sm:gap-10 sm:px-6 sm:py-12">
       <div className="flex flex-1 flex-col justify-center gap-8 sm:gap-10">
         <header className="border-b-4 border-double border-ink pb-3 text-center">
-          <h1 className="border-b border-rule pb-3 font-masthead text-[clamp(2.75rem,13vw,4rem)] leading-none font-black tracking-tight whitespace-nowrap text-ink">
+          <h1 className="font-masthead text-[clamp(2.75rem,13vw,4rem)] leading-none font-black tracking-tight whitespace-nowrap text-ink">
             Word Hunters
           </h1>
-          <p className="mt-2 font-headline text-lg italic text-accent sm:text-xl">
-            Battle Royale
-          </p>
         </header>
 
         {inviteCode && (
