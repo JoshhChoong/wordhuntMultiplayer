@@ -29,8 +29,10 @@ export function MatchResults() {
   const state = useGameStore((s) => s.state)
   const boardSnapshots = useGameStore((s) => s.boardSnapshots)
   const yourId = useGameStore((s) => s.yourId)
+  const dailyMode = useGameStore((s) => s.dailyMode)
   const playAgain = useGameStore((s) => s.playAgain)
   const returnToLobby = useGameStore((s) => s.returnToLobby)
+  const showDailyHowYouDid = useGameStore((s) => s.showDailyHowYouDid)
   /** "board:player" keys of the leaderboard rows whose words are hidden */
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [previewWord, setPreviewWord] = useState<string | null>(null)
@@ -119,10 +121,10 @@ export function MatchResults() {
             <p className="truncate font-headline text-lg font-semibold text-ink decoration-accent underline-offset-4 group-hover:underline">
               {entry.name}
               {entry.playerId === yourId ? ' (you)' : ''}
-              {entry.playerId === state.hostId && (
+              {!dailyMode && entry.playerId === state.hostId && (
                 <Tag color="bg-accent text-paper">Host</Tag>
               )}
-              {entry.eliminated && (
+              {!dailyMode && entry.eliminated && (
                 <Tag color="border border-accent text-accent">Eliminated</Tag>
               )}
             </p>
@@ -154,11 +156,21 @@ export function MatchResults() {
 
   return (
     <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10 md:max-w-4xl">
-      <RoomHeader code={state.code} title="Victory!" />
+      <RoomHeader
+        code={dailyMode ? undefined : state.code}
+        title={dailyMode ? 'Daily Challenge' : 'Victory!'}
+      />
 
       <header className="border-b border-rule pb-5">
         <p className="mx-auto max-w-xl text-center font-headline text-xl italic text-ink sm:text-2xl">
-          {winner ? (
+          {dailyMode ? (
+            <>
+              You scored{' '}
+              <span className="font-semibold not-italic tabular-nums">
+                {state.players.find((p) => p.id === yourId)?.score ?? 0}
+              </span>
+            </>
+          ) : winner ? (
             <>
               <span className="font-semibold not-italic">{winner.name}</span> takes the crown
             </>
@@ -169,25 +181,37 @@ export function MatchResults() {
       </header>
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
-        <button type="button" onClick={playAgain} className="btn btn-primary">
-          Play again
-        </button>
-        <button
-          type="button"
-          onClick={returnToLobby}
-          className="btn btn-outline"
-        >
-          Return to lobby
-        </button>
-        {(readyCount > 0 || lobbyCount > 0) && (
-          <p
-            className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted"
-            aria-live="polite"
+        {dailyMode ? (
+          <button
+            type="button"
+            onClick={showDailyHowYouDid}
+            className="btn btn-primary"
           >
-            {readyCount > 0
-              ? `${readyCount}/${playerCount} players ready to play again`
-              : `${lobbyCount}/${playerCount} players returned to lobby`}
-          </p>
+            See how you did
+          </button>
+        ) : (
+          <>
+            <button type="button" onClick={playAgain} className="btn btn-primary">
+              Play again
+            </button>
+            <button
+              type="button"
+              onClick={returnToLobby}
+              className="btn btn-outline"
+            >
+              Return to lobby
+            </button>
+            {(readyCount > 0 || lobbyCount > 0) && (
+              <p
+                className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted"
+                aria-live="polite"
+              >
+                {readyCount > 0
+                  ? `${readyCount}/${playerCount} players ready to play again`
+                  : `${lobbyCount}/${playerCount} players returned to lobby`}
+              </p>
+            )}
+          </>
         )}
       </div>
 

@@ -1,0 +1,94 @@
+import { generateValidBoard, type DealtBoard } from './board'
+import { hashString, mulberry32 } from './rng'
+
+/** Public share destination (no scheme in copy text; linked as https). */
+export const DAILY_SHARE_HOST = 'wordhunters.online'
+export const DAILY_PATH = '/daily-challenge'
+export const DAILY_PLAYER_ID = 'daily-player'
+export const DAILY_SCORE_BUCKET = 500
+
+/** UTC calendar day key shared by every client for the board-of-the-day. */
+export function dailyDateKey(now = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
+
+/** Same board worldwide for a given UTC date. */
+export function generateDailyBoard(dateKey: string = dailyDateKey()): DealtBoard {
+  const rng = mulberry32(hashString(`word-hunters-daily:${dateKey}`))
+  return generateValidBoard(undefined, undefined, rng)
+}
+
+export interface ScoreBucket {
+  /** Inclusive lower bound */
+  min: number
+  /** Exclusive upper bound (Infinity for the last open bucket) */
+  max: number
+  label: string
+  count: number
+}
+
+export interface DailyStatsPayload {
+  date: string
+  total: number
+  buckets: ScoreBucket[]
+  /** 1-based global rank for the requested score, when known */
+  rank?: number | null
+}
+
+/** Competition rank: 1 + how many scores beat yours. */
+export function rankForScore(scores: Iterable<number>, score: number): number {
+  let better = 0
+  for (const other of scores) {
+    if (other > score) better += 1
+  }
+  return better + 1
+}
+
+/** Fold raw bucket counts (keyed by bucket min) into chart rows. */
+export function bucketsFromCounts(
+  counts: Record<string, number>,
+  bucketSize = DAILY_SCORE_BUCKET,
+): ScoreBucket[] {
+  const mins = Object.keys(counts)
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && (counts[String(n)] ?? 0) > 0)
+    .sort((a, b) => a - b)
+
+  if (mins.length === 0) return []
+
+  const maxMin = mins[mins.length - 1]!
+  const rows: ScoreBucket[] = []
+  for (let min = 0; min <= maxMin; min += bucketSize) {
+    const count = counts[String(min)] ?? 0
+    const max = min + bucketSize
+    rows.push({
+      min,
+      max,
+      label: `${min}-${max - 1}`,
+      count,
+    })
+  }
+  return rows
+}
+
+export function scoreBucketMin(
+  score: number,
+  bucketSize = DAILY_SCORE_BUCKET,
+): number {
+  return Math.max(0, Math.floor(Math.max(0, score) / bucketSize) * bucketSize)
+}
+
+export function dailyShareMessage(score: number): string {
+  return `I got a score of ${score}. Think you can do better? try the daily challenge at - ${DAILY_SHARE_HOST}${DAILY_PATH}`
+}
+
+export function dailyChallengeUrl(origin?: string): string {
+  if (origin) return `${origin.replace(/\/$/, '')}${DAILY_PATH}`
+  return `https://${DAILY_SHARE_HOST}${DAILY_PATH}`
+}
+
+/** True when the current path is the daily challenge entry URL. */
+export function isDailyChallengePath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  return path === DAILY_PATH || path.endsWith(DAILY_PATH)
+}

@@ -6,11 +6,24 @@ import {
   playWordFail,
   playWordSuccess,
 } from '../lib/audio'
+import { fetchDailyStats, submitDailyScore } from '../lib/dailyApi'
+import {
+  hasCompletedDaily,
+  loadDailyResult,
+  saveDailyResult,
+} from '../lib/dailyStorage'
 import type { BoardSnapshot } from '../lib/matchRecap'
 import { partyHostMissingMessage, resolvePartyHost } from '../lib/partyHost'
 import { clearRoomFromUrl, inviteLink, setRoomInUrl } from '../lib/roomUrl'
 import { isPlayableWord, preloadWordBank } from '../lib/wordBank'
 import { appendChat, chatMessage, cleanChatText } from '../shared/chat'
+import {
+  DAILY_PLAYER_ID,
+  dailyDateKey,
+  dailyShareMessage,
+  type DailyStatsPayload,
+} from '../shared/dailyChallenge'
+import type { DealtBoard } from '../shared/board'
 import { copyBoard } from '../shared/grid'
 import {
   ROOM_CODE_LENGTH,
@@ -18,6 +31,7 @@ import {
   normalizeRoomCode,
 } from '../shared/roomCode'
 import { scoreWord } from '../shared/scoring'
+import { COUNTDOWN_MS, WAVE_DURATION_MS } from '../shared/types'
 import type {
   ChatMessage,
   ClientMessage,
@@ -26,6 +40,15 @@ import type {
   ServerMessage,
   TileCoord,
 } from '../shared/types'
+import {
+  applyDailyWord,
+  beginDailyCountdown,
+  beginDailyPlaying,
+  dailyLobbyState,
+  ensureDailyBoard,
+  finishDailyMatch,
+  restoreDailyFinishedState,
+} from './dailyPlay'
 
 const NAME_KEY = 'wordhunt_display_name'
 const POP_TTL_MS = 2200
@@ -47,7 +70,7 @@ interface GameStore {
   displayName: string
   setDisplayName: (name: string) => void
 
-  screen: 'home' | 'lobby' | 'match'
+  screen: 'home' | 'lobby' | 'match' | 'dailyLobby' | 'dailyStats'
   roomCode: string | null
   yourId: string | null
   state: RoomState | null
@@ -66,6 +89,11 @@ interface GameStore {
   socket: PartySocket | null
   /** Whether the current connection is creating a room or joining an existing one */
   joinIntent: 'create' | 'join'
+  /** Solo board-of-the-day mode (no PartyKit room) */
+  dailyMode: boolean
+  dailyDate: string | null
+  dailyStats: DailyStatsPayload | null
+  dailyStatsLoading: boolean
 
   createLobby: () => void
   joinLobby: (code: string) => void
@@ -83,11 +111,16 @@ interface GameStore {
   pruneScorePops: () => void
   goHome: () => void
   retryConnect: () => void
+  openDailyChallenge: () => void
+  startDailyMatch: () => void
+  showDailyHowYouDid: () => void
+  refreshDailyStats: () => Promise<void>
+  shareDailyResult: () => Promise<boolean>
 }
 
 /** How the room fields look when no room is joined. */
 const NO_ROOM = {
-  screen: 'home',
+  screen: 'home' as const,
   socket: null,
   connected: false,
   connecting: false,
@@ -98,11 +131,22 @@ const NO_ROOM = {
   scorePops: [],
   chat: [],
   lastWordResult: null,
+  dailyMode: false,
+  dailyDate: null,
+  dailyStats: null,
+  dailyStatsLoading: false,
 } satisfies Partial<GameStore>
 
 /** Goes up with every connection attempt and every exit, so events from an old socket are ignored */
 let connectGeneration = 0
 let connectTimer: ReturnType<typeof setTimeout> | undefined
+let dailyTimer: ReturnType<typeof setTimeout> | undefined
+let dailyDealt: DealtBoard | null = null
+
+function clearDailyTimer() {
+  clearTimeout(dailyTimer)
+  dailyTimer = undefined
+}
 
 /** Words scored locally this match, so a repeat is caught before the server's state arrives */
 const acceptedWords = new Set<string>()
@@ -164,7 +208,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   createLobby: () => {
     if (!get().displayName.trim()) return set({ error: NAME_REQUIRED })
+    clearDailyTimer()
+    dailyDealt = null
     clearRoomFromUrl()
+    clearDailyPathFromUrl()
     let code = createRoomCode()
     while (code === get().roomCode) code = createRoomCode()
     get().connectToRoom(code, 'create')
@@ -176,10 +223,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (clean.length !== ROOM_CODE_LENGTH) {
       return set({ error: 'Enter a 4-letter room code' })
     }
+    clearDailyTimer()
+    dailyDealt = null
+    clearDailyPathFromUrl()
     get().connectToRoom(clean, 'join')
   },
 
   connectToRoom: (code, intent = 'join') => {
+    clearDailyTimer()
+    dailyDealt = null
     closeQuietly(get().socket)
     clearTimeout(connectTimer)
 
@@ -283,6 +335,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   submitWord: (word, path) => {
+    if (get().dailyMode) {
+      submitDailyWord(word, path)
+      return
+    }
+
     const { state, yourId } = get()
     const you = state?.players.find((p) => p.id === yourId)
     const playable = isPlayableWord(word)
@@ -361,8 +418,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   goHome: () => {
+    clearDailyTimer()
+    dailyDealt = null
     leaveAndClose(get().socket)
     clearRoomFromUrl()
+    clearDailyPathFromUrl()
     endSession({ error: null })
   },
 
@@ -370,6 +430,125 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const code = get().roomCode
     if (!code) return set({ screen: 'home', error: 'No room to reconnect' })
     get().connectToRoom(code, get().joinIntent)
+  },
+
+  openDailyChallenge: () => {
+    const name = get().displayName.trim()
+    if (!name) return set({ error: NAME_REQUIRED })
+
+    clearDailyTimer()
+    leaveAndClose(get().socket)
+    clearRoomFromUrl()
+    setDailyPathInUrl()
+    forgetLocalWords()
+    preloadWordBank()
+
+    const date = dailyDateKey()
+    dailyDealt = ensureDailyBoard(date)
+
+    if (hasCompletedDaily(date)) {
+      const saved = loadDailyResult(date)
+      if (saved) {
+        const restored = restoreDailyFinishedState(saved)
+        set({
+          ...NO_ROOM,
+          dailyMode: true,
+          dailyDate: date,
+          yourId: DAILY_PLAYER_ID,
+          state: restored.state,
+          boardSnapshots: restored.boardSnapshots,
+          screen: 'dailyStats',
+          connected: true,
+          error: null,
+          dailyStatsLoading: true,
+        })
+        void get().refreshDailyStats()
+        return
+      }
+    }
+
+    set({
+      ...NO_ROOM,
+      dailyMode: true,
+      dailyDate: date,
+      yourId: DAILY_PLAYER_ID,
+      state: dailyLobbyState(name),
+      screen: 'dailyLobby',
+      connected: true,
+      error: null,
+    })
+  },
+
+  startDailyMatch: () => {
+    if (!get().dailyMode || get().screen !== 'dailyLobby') return
+    if (hasCompletedDaily(get().dailyDate ?? dailyDateKey())) {
+      return get().openDailyChallenge()
+    }
+
+    const name = get().displayName.trim() || 'You'
+    const date = get().dailyDate ?? dailyDateKey()
+    dailyDealt = dailyDealt ?? ensureDailyBoard(date)
+    forgetLocalWords()
+
+    const lobby = dailyLobbyState(name)
+    const countdown = beginDailyCountdown(lobby, dailyDealt)
+    set({
+      state: countdown,
+      screen: 'match',
+      boardSnapshots: [],
+      scorePops: [],
+      lastWordResult: null,
+      error: null,
+    })
+
+    clearDailyTimer()
+    dailyTimer = setTimeout(() => {
+      const dealt = dailyDealt
+      if (!dealt || !get().dailyMode) return
+      const playing = beginDailyPlaying(get().state ?? countdown, dealt)
+      set({
+        state: playing,
+        boardSnapshots: [{ wave: 1, board: copyBoard(dealt.board) }],
+      })
+      dailyTimer = setTimeout(() => finishDailyRun(), WAVE_DURATION_MS)
+    }, COUNTDOWN_MS)
+  },
+
+  showDailyHowYouDid: () => {
+    if (!get().dailyMode) return
+    set({ screen: 'dailyStats', dailyStatsLoading: true })
+    void get().refreshDailyStats()
+  },
+
+  refreshDailyStats: async () => {
+    const date = get().dailyDate ?? dailyDateKey()
+    const score =
+      get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score ??
+      loadDailyResult(date)?.score
+    set({ dailyStatsLoading: true })
+    try {
+      const stats = await fetchDailyStats(date, score)
+      if ((get().dailyDate ?? dailyDateKey()) !== date) return
+      set({ dailyStats: stats, dailyStatsLoading: false })
+    } catch {
+      if ((get().dailyDate ?? dailyDateKey()) !== date) return
+      set({ dailyStatsLoading: false })
+    }
+  },
+
+  shareDailyResult: async () => {
+    const score =
+      get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score ??
+      loadDailyResult(get().dailyDate ?? dailyDateKey())?.score ??
+      0
+    const text = dailyShareMessage(score)
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      window.prompt('Copy your result:', text)
+      return false
+    }
   },
 }))
 
@@ -389,7 +568,83 @@ if (typeof window !== 'undefined') {
 function endSession(patch: Partial<GameStore>) {
   connectGeneration++
   clearTimeout(connectTimer)
+  clearDailyTimer()
+  dailyDealt = null
   set({ ...NO_ROOM, ...patch })
+}
+
+function setDailyPathInUrl() {
+  const url = new URL(window.location.href)
+  if (url.pathname.replace(/\/+$/, '') === '/daily-challenge') return
+  url.pathname = '/daily-challenge'
+  url.searchParams.delete('room')
+  window.history.replaceState({}, '', url.pathname + url.search)
+}
+
+function clearDailyPathFromUrl() {
+  const url = new URL(window.location.href)
+  const path = url.pathname.replace(/\/+$/, '') || '/'
+  if (path !== '/daily-challenge') return
+  url.pathname = '/'
+  window.history.replaceState({}, '', url.pathname + url.search)
+}
+
+function submitDailyWord(word: string, path: TileCoord[]) {
+  const state = get().state
+  if (!state || state.phase !== 'playing') return
+
+  const outcome = applyDailyWord(state, word, path, isPlayableWord)
+  if (!outcome.ok) {
+    showWordResult({
+      ok: false,
+      word: outcome.word,
+      reason: outcome.reason,
+    })
+    return
+  }
+
+  acceptedWords.add(outcome.word)
+  const points = outcome.points ?? 0
+  showWordResult({ ok: true, word: outcome.word, points })
+  set({
+    state: outcome.state,
+    scorePops: [
+      ...get().scorePops,
+      {
+        id: `${Date.now()}-${outcome.word}`,
+        playerId: DAILY_PLAYER_ID,
+        word: outcome.word,
+        points,
+        wordLen: outcome.word.length,
+        at: Date.now(),
+      },
+    ],
+  })
+}
+
+async function finishDailyRun() {
+  if (!get().dailyMode) return
+  const state = get().state
+  if (!state || state.phase !== 'playing') return
+
+  const { state: finished, result } = finishDailyMatch(state)
+  saveDailyResult(result)
+  playVictory()
+  set({
+    state: finished,
+    screen: 'match',
+    scorePops: [],
+    lastWordResult: null,
+  })
+
+  try {
+    const stats = await submitDailyScore(result.score, result.date)
+    if (get().dailyMode && get().dailyDate === result.date) {
+      set({ dailyStats: stats })
+    }
+  } catch {
+    /* chart can still load later from Show how you did */
+  }
 }
 
 /**

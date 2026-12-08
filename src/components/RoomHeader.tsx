@@ -5,7 +5,7 @@ export function RoomHeader({
   code,
   title = 'Word Hunters',
 }: {
-  code: string
+  code?: string
   title?: string
 }) {
   const goHome = useGameStore((s) => s.goHome)
@@ -21,10 +21,14 @@ export function RoomHeader({
       <p className="font-masthead text-[clamp(1.5rem,7vw,2.5rem)] leading-none font-black tracking-tight whitespace-nowrap text-ink">
         {title}
       </p>
-      <div className="shrink-0 justify-self-end text-right">
-        <p className="meta text-[10px]">Room code</p>
-        <p className="font-code text-xl uppercase text-ink sm:text-2xl">{code}</p>
-      </div>
+      {code ? (
+        <div className="shrink-0 justify-self-end text-right">
+          <p className="meta text-[10px]">Room code</p>
+          <p className="font-code text-xl uppercase text-ink sm:text-2xl">{code}</p>
+        </div>
+      ) : (
+        <div />
+      )}
     </header>
   )
 }

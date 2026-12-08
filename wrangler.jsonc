@@ -6,11 +6,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "Main", "class_name": "WordHuntRoom" },
-      { "name": "LobbyDirectory", "class_name": "LobbyDirectory" }
+      { "name": "LobbyDirectory", "class_name": "LobbyDirectory" },
+      { "name": "DailyChallenge", "class_name": "DailyChallenge" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["WordHuntRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["LobbyDirectory"] }
+    { "tag": "v2", "new_sqlite_classes": ["LobbyDirectory"] },
+    { "tag": "v3", "new_sqlite_classes": ["DailyChallenge"] }
   ]
 }

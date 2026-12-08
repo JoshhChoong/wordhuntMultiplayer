@@ -49,10 +49,10 @@ function pick<T>(items: ArrayLike<T>, rng: () => number = Math.random): T {
   return items[Math.floor(rng() * items.length)]
 }
 
-function shuffle<T>(items: T[]): T[] {
+function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
   const a = [...items]
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(rng() * (i + 1))
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
@@ -74,22 +74,29 @@ export function boardHasLetter(board: string[][], letter: string): boolean {
 }
 
 /** Replace one tile with `letter`, preferring consonants so vowel coverage stays intact. */
-function injectLetter(board: string[][], letter: string): string[][] {
+function injectLetter(
+  board: string[][],
+  letter: string,
+  rng: () => number = Math.random,
+): string[][] {
   const next = copyBoard(board)
   const consonants = CELLS.filter(([r, c]) => !isVowel(next[r][c]))
-  const [r, c] = pick(consonants.length > 0 ? consonants : CELLS)
+  const [r, c] = pick(consonants.length > 0 ? consonants : CELLS, rng)
   next[r][c] = letter.toUpperCase()
   return next
 }
 
 /** Swap one S for another letter, keeping a vowel in every 3×3 when possible. */
-function stripOneS(board: string[][]): string[][] {
+function stripOneS(
+  board: string[][],
+  rng: () => number = Math.random,
+): string[][] {
   const slots = CELLS.filter(([r, c]) => board[r][c].toUpperCase() === 'S')
   if (slots.length === 0) return board
   for (const [r, c] of slots) {
     for (let attempt = 0; attempt < 12; attempt++) {
       const next = copyBoard(board)
-      next[r][c] = pick(S_REPLACEMENTS)
+      next[r][c] = pick(S_REPLACEMENTS, rng)
       if (hasVowelInEvery3x3(next)) return next
     }
   }
@@ -132,14 +139,14 @@ export function applyBoardFriendliness(
   const wantS = forceS ?? rng() < BOARD_S_PROBABILITY
   const hasS = boardHasLetter(next, 'S')
   if (wantS && !hasS) {
-    next = ensureVowelsInEvery3x3(injectLetter(next, 'S'), rng)
+    next = ensureVowelsInEvery3x3(injectLetter(next, 'S', rng), rng)
     // The vowel fix can overwrite the only S in a rare edge case, so add it again
     if (!boardHasLetter(next, 'S')) {
-      next = ensureVowelsInEvery3x3(injectLetter(next, 'S'), rng)
+      next = ensureVowelsInEvery3x3(injectLetter(next, 'S', rng), rng)
     }
   } else if (!wantS && hasS) {
     for (let guard = 0; boardHasLetter(next, 'S') && guard < 8; guard++) {
-      next = stripOneS(next)
+      next = stripOneS(next, rng)
     }
     next = ensureVowelsInEvery3x3(next, rng)
   }
@@ -151,12 +158,17 @@ export function applyBoardFriendliness(
  * Deal a random board from the dice, then apply the friendliness rules.
  * `forceS` decides whether the board has an S instead of rolling for it.
  */
-export function dealBoard(forceS?: boolean): string[][] {
-  const dice = shuffle(BOGGLE_DICE)
+export function dealBoard(
+  forceS?: boolean,
+  rng: () => number = Math.random,
+): string[][] {
+  const dice = shuffle(BOGGLE_DICE, rng)
   const board = Array.from({ length: BOARD_SIZE }, (_, r) =>
-    Array.from({ length: BOARD_SIZE }, (_, c) => pick(dice[r * BOARD_SIZE + c])),
+    Array.from({ length: BOARD_SIZE }, (_, c) =>
+      pick(dice[r * BOARD_SIZE + c], rng),
+    ),
   )
-  return applyBoardFriendliness(board, Math.random, forceS)
+  return applyBoardFriendliness(board, rng, forceS)
 }
 
 /**
@@ -165,19 +177,22 @@ export function dealBoard(forceS?: boolean): string[][] {
  *
  * About 4 deals in 10 qualify, so this takes under a millisecond on average and
  * running out of attempts is not a practical concern.
+ *
+ * Pass `rng` for a deterministic board (daily challenge).
  */
 export function generateValidBoard(
   minWords = MIN_BOARD_WORDS,
   maxAttempts = 400,
+  rng: () => number = Math.random,
 ): DealtBoard {
   // Rolled once per board: boards with an S qualify about twice as often, so
   // rolling on every deal would push the share of S boards past the target.
-  const withS = Math.random() < BOARD_S_PROBABILITY
+  const withS = rng() < BOARD_S_PROBABILITY
 
   let best: DealtBoard | null = null
   let bestSevens = 0
   for (let i = 0; i < maxAttempts; i++) {
-    const board = dealBoard(withS)
+    const board = dealBoard(withS, rng)
     const words = solveBoard(board)
     // Capped, so the fallback ranks on word count once there are enough sevens
     const sevens = Math.min(
@@ -196,5 +211,5 @@ export function generateValidBoard(
       return { board, words }
     }
   }
-  return best ?? { board: dealBoard(withS), words: [] }
+  return best ?? { board: dealBoard(withS, rng), words: [] }
 }

@@ -1,9 +1,13 @@
+import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
+import { DailyLobby } from './components/DailyLobby'
+import { DailyStats } from './components/DailyStats'
 import { Home } from './components/Home'
 import { Lobby } from './components/Lobby'
 import { Board } from './components/Board'
 import { EliminationHud } from './components/EliminationHud'
 import { MatchResults } from './components/MatchResults'
+import { isDailyChallengePath } from './shared/dailyChallenge'
 import { useGameStore } from './store/gameStore'
 
 function MatchView() {
@@ -42,10 +46,30 @@ function MatchView() {
 
 export default function App() {
   const screen = useGameStore((s) => s.screen)
+  const displayName = useGameStore((s) => s.displayName)
+  const openDailyChallenge = useGameStore((s) => s.openDailyChallenge)
+
+  // Shared links land on /daily-challenge — open the flow once a name exists
+  useEffect(() => {
+    if (!isDailyChallengePath(window.location.pathname)) return
+    if (screen !== 'home') return
+    if (!displayName.trim()) return
+    openDailyChallenge()
+  }, [screen, displayName, openDailyChallenge])
 
   return (
     <>
-      {screen === 'home' ? <Home /> : screen === 'lobby' ? <Lobby /> : <MatchView />}
+      {screen === 'home' ? (
+        <Home />
+      ) : screen === 'lobby' ? (
+        <Lobby />
+      ) : screen === 'dailyLobby' ? (
+        <DailyLobby />
+      ) : screen === 'dailyStats' ? (
+        <DailyStats />
+      ) : (
+        <MatchView />
+      )}
       <Analytics />
     </>
   )

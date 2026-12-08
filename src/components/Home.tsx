@@ -10,6 +10,7 @@ export function Home() {
   const setDisplayName = useGameStore((s) => s.setDisplayName)
   const createLobby = useGameStore((s) => s.createLobby)
   const joinLobby = useGameStore((s) => s.joinLobby)
+  const openDailyChallenge = useGameStore((s) => s.openDailyChallenge)
   const error = useGameStore((s) => s.error)
   const clearError = useGameStore((s) => s.clearError)
 
@@ -50,6 +51,12 @@ export function Home() {
     if (!requireName()) return
     clearError()
     createLobby()
+  }
+
+  const onDailyChallenge = () => {
+    if (!requireName()) return
+    clearError()
+    openDailyChallenge()
   }
 
   const onSubmit = (e: FormEvent) => {
@@ -114,7 +121,14 @@ export function Home() {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <button type="button" onClick={onCreateLobby} className="btn btn-primary">
+              <button
+                type="button"
+                onClick={onDailyChallenge}
+                className="btn btn-primary"
+              >
+                Daily Challenge
+              </button>
+              <button type="button" onClick={onCreateLobby} className="btn btn-ink">
                 Create Lobby
               </button>
 

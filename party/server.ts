@@ -15,6 +15,12 @@ import {
   upsertLobby,
   type LobbyInfo,
 } from '../src/shared/lobbyDirectory'
+import {
+  bucketsFromCounts,
+  dailyDateKey,
+  rankForScore,
+  scoreBucketMin,
+} from '../src/shared/dailyChallenge'
 import { MatchEngine } from '../src/shared/matchEngine'
 import { ROOM_CODE_LENGTH, normalizeRoomCode } from '../src/shared/roomCode'
 import { getDictionaryTrie } from '../src/shared/trie'
@@ -32,6 +38,7 @@ import {
 export type Env = {
   Main: DurableObjectNamespace<WordHuntRoom>
   LobbyDirectory: DurableObjectNamespace<LobbyDirectory>
+  DailyChallenge: DurableObjectNamespace<DailyChallenge>
 }
 
 const CORS_HEADERS: HeadersInit = {
@@ -53,6 +60,18 @@ function json(body: unknown, status = 200): Response {
 /** The one directory instance that every room reports to. */
 function lobbyDirectory(env: Env) {
   return env.LobbyDirectory.get(env.LobbyDirectory.idFromName('global'))
+}
+
+/** One global daily-challenge stats store. */
+function dailyChallenge(env: Env) {
+  return env.DailyChallenge.get(env.DailyChallenge.idFromName('global'))
+}
+
+interface DayStatsRecord {
+  counts: Record<string, number>
+  total: number
+  /** clientId → score already recorded for this day */
+  submissions: Record<string, number>
 }
 
 /** For sockets that may already be gone: a failed send or close is not an error. */
@@ -130,6 +149,90 @@ export class LobbyDirectory extends DurableObject<Env> {
     )
     return json({ ok: true })
   }
+}
+
+/** Aggregates daily-challenge scores for the frequency chart. */
+export class DailyChallenge extends DurableObject<Env> {
+  async fetch(request: Request): Promise<Response> {
+    switch (request.method) {
+      case 'OPTIONS':
+        return new Response(null, { status: 204, headers: CORS_HEADERS })
+      case 'GET':
+        return this.stats(request)
+      case 'POST':
+        return this.submit(request)
+      default:
+        return new Response('Method not allowed', {
+          status: 405,
+          headers: CORS_HEADERS,
+        })
+    }
+  }
+
+  private async record(date: string): Promise<DayStatsRecord> {
+    return (
+      (await this.ctx.storage.get<DayStatsRecord>(date)) ?? {
+        counts: {},
+        total: 0,
+        submissions: {},
+      }
+    )
+  }
+
+  private payload(date: string, record: DayStatsRecord, score?: number) {
+    const scores = Object.values(record.submissions)
+    return {
+      date,
+      total: record.total,
+      counts: record.counts,
+      buckets: bucketsFromCounts(record.counts),
+      rank:
+        score == null || record.total === 0
+          ? null
+          : rankForScore(scores, score),
+    }
+  }
+
+  private async stats(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const date = normalizeDailyDate(url.searchParams.get('date'))
+    const scoreParam = url.searchParams.get('score')
+    const score =
+      scoreParam == null || scoreParam === ''
+        ? undefined
+        : Math.max(0, Math.floor(Number(scoreParam) || 0))
+    const record = await this.record(date)
+    return json(this.payload(date, record, score))
+  }
+
+  private async submit(request: Request): Promise<Response> {
+    let body: { date?: string; score?: number; clientId?: string }
+    try {
+      body = (await request.json()) as typeof body
+    } catch {
+      return json({ error: 'Invalid JSON' }, 400)
+    }
+
+    const date = normalizeDailyDate(body.date)
+    const score = Math.max(0, Math.floor(Number(body.score) || 0))
+    const clientId = String(body.clientId ?? '').slice(0, 80)
+    if (!clientId) return json({ error: 'clientId required' }, 400)
+
+    const record = await this.record(date)
+    if (record.submissions[clientId] == null) {
+      const bucket = String(scoreBucketMin(score))
+      record.counts[bucket] = (record.counts[bucket] ?? 0) + 1
+      record.total += 1
+      record.submissions[clientId] = score
+      await this.ctx.storage.put(date, record)
+    }
+    return json(this.payload(date, record, score))
+  }
+}
+
+function normalizeDailyDate(raw: string | null | undefined): string {
+  const value = String(raw ?? '').trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : dailyDateKey()
 }
 
 /**
@@ -485,6 +588,14 @@ export default {
     const { pathname } = new URL(request.url)
     if (pathname === '/lobbies' || pathname === '/api/lobbies') {
       return lobbyDirectory(env).fetch(request)
+    }
+    if (
+      pathname === '/daily/stats' ||
+      pathname === '/daily/score' ||
+      pathname === '/api/daily/stats' ||
+      pathname === '/api/daily/score'
+    ) {
+      return dailyChallenge(env).fetch(request)
     }
     return (
       (await routePartykitRequest(request, env)) ||

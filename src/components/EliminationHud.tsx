@@ -17,6 +17,7 @@ export function EliminationHud() {
   const scorePops = useGameStore((s) => s.scorePops)
   const pruneScorePops = useGameStore((s) => s.pruneScorePops)
   const clockOffsetMs = useGameStore((s) => s.clockOffsetMs)
+  const dailyMode = useGameStore((s) => s.dailyMode)
 
   const ticking =
     state?.phase === 'playing' || state?.phase === 'countdown'
@@ -95,7 +96,11 @@ export function EliminationHud() {
       <div className="flex h-[3.25rem] shrink-0 items-center gap-2 border-b-4 border-double border-ink sm:h-14 sm:gap-3">
         <div className="min-w-0 flex-1">
           <p className="meta text-[10px] sm:text-[11px]">
-            {isCountdown ? 'Get ready' : `Wave ${state.wave}`}
+            {isCountdown
+              ? 'Get ready'
+              : dailyMode
+                ? 'Daily board'
+                : `Wave ${state.wave}`}
           </p>
           <p
             className={`font-headline text-2xl leading-none font-semibold tabular-nums sm:text-3xl ${
@@ -127,43 +132,45 @@ export function EliminationHud() {
         />
       </div>
 
-      {/* Two per row above the board (ranked left to right, then down), one per row
-          beside it. Always visible; on a screen too short for every row it scrolls,
-          so the wave timer and the board both stay on screen */}
-      <ul className="grid min-h-8 grid-cols-2 gap-x-3 overflow-x-clip overflow-y-auto border-t border-ink short:grid-cols-1">
-        {ranked.map((p) => {
-          const selfPulse = p.id === yourId ? youDangerPulse : null
-          const flash = flashByPlayer.get(p.id)
-          const struck = p.status === 'eliminated' ? 'line-through' : ''
-          return (
-            <li
-              // A new flash remounts the row, which restarts its animation
-              key={flash ? `${p.id}-${flash.id}` : p.id}
-              className={`relative flex h-8 items-center justify-between gap-2 overflow-hidden border-b border-rule px-2 text-sm sm:h-10 short:max-sm:h-9 ${
-                flash
-                  ? WORD_FLASH[flash.tier]
-                  : selfPulse === 'urgent'
-                    ? 'you-danger-pulse-urgent'
-                    : selfPulse === 'warn'
-                      ? 'you-danger-pulse'
-                      : p.status === 'eliminated'
-                        ? 'text-muted'
-                        : 'text-ink'
-              }`}
-            >
-              {/* Only the name gives way in a narrow cell: the markers always show */}
-              <span className="flex min-w-0 gap-1 font-medium">
-                <span className={`truncate ${struck}`}>{p.name}</span>
-                {p.id === yourId && <span className={`shrink-0 ${struck}`}>· you</span>}
-                {p.id === dangerId && <span className="shrink-0">⚠</span>}
-              </span>
-              <span className="relative z-[1] w-10 shrink-0 text-right tabular-nums font-semibold">
-                {p.score}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+      {/* Multiplayer standings only — daily challenge keeps just the timer/score */}
+      {!dailyMode && (
+        <ul className="grid min-h-8 grid-cols-2 gap-x-3 overflow-x-clip overflow-y-auto border-t border-ink short:grid-cols-1">
+          {ranked.map((p) => {
+            const selfPulse = p.id === yourId ? youDangerPulse : null
+            const flash = flashByPlayer.get(p.id)
+            const struck = p.status === 'eliminated' ? 'line-through' : ''
+            return (
+              <li
+                // A new flash remounts the row, which restarts its animation
+                key={flash ? `${p.id}-${flash.id}` : p.id}
+                className={`relative flex h-8 items-center justify-between gap-2 overflow-hidden border-b border-rule px-2 text-sm sm:h-10 short:max-sm:h-9 ${
+                  flash
+                    ? WORD_FLASH[flash.tier]
+                    : selfPulse === 'urgent'
+                      ? 'you-danger-pulse-urgent'
+                      : selfPulse === 'warn'
+                        ? 'you-danger-pulse'
+                        : p.status === 'eliminated'
+                          ? 'text-muted'
+                          : 'text-ink'
+                }`}
+              >
+                {/* Only the name gives way in a narrow cell: the markers always show */}
+                <span className="flex min-w-0 gap-1 font-medium">
+                  <span className={`truncate ${struck}`}>{p.name}</span>
+                  {p.id === yourId && (
+                    <span className={`shrink-0 ${struck}`}>· you</span>
+                  )}
+                  {p.id === dangerId && <span className="shrink-0">⚠</span>}
+                </span>
+                <span className="relative z-[1] w-10 shrink-0 text-right tabular-nums font-semibold">
+                  {p.score}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }
