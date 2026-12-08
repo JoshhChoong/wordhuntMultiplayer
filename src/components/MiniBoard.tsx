@@ -54,7 +54,7 @@ export function MiniBoard({
                 <div
                   key={`${r}-${c}`}
                   className={`flex items-center justify-center border font-headline text-sm font-semibold sm:text-base ${
-                    active ? 'border-ink' : 'border-rule bg-paper text-ink'
+                    active ? 'border-ink' : 'border-rule bg-accent/10 text-ink'
                   }`}
                   style={active && highlight ? highlight : undefined}
                 >

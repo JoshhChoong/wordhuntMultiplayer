@@ -264,32 +264,7 @@
   animation: danger-timer-pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* Celebrate long words on that player's leaderboard row (all clients).
-   Same inks as scorePopColor: sunlit aqua (7+), press green (6), mint (5) */
-@keyframes word-flash-mint {
-  0%,
-  100% {
-    background-color: rgb(82 201 122 / 0.2);
-    color: #0f2617;
-  }
-  50% {
-    background-color: rgb(82 201 122 / 0.6);
-    color: #0f2617;
-  }
-}
-
-@keyframes word-flash-forest {
-  0%,
-  100% {
-    background-color: rgb(29 133 83 / 0.22);
-    color: #0f2617;
-  }
-  50% {
-    background-color: rgb(29 133 83 / 0.9);
-    color: #f6f4f2;
-  }
-}
-
+/* Celebrate 7+ letter words on that player's leaderboard row (cyan only) */
 @keyframes word-flash-cyan {
   0%,
   100% {
@@ -300,16 +275,6 @@
     background-color: rgb(41 188 224 / 0.9);
     color: #0a2229;
   }
-}
-
-.word-flash-mint {
-  /* 5-letter: one blink at 1/sec */
-  animation: word-flash-mint 1s ease-in-out 1;
-}
-
-.word-flash-forest {
-  /* 6-letter: one blink at 1/sec */
-  animation: word-flash-forest 1s ease-in-out 1;
 }
 
 .word-flash-cyan {

@@ -6,10 +6,8 @@ import { pickEliminationVictim } from '../shared/elimination'
 import { COUNTDOWN_MS, WAVE_DURATION_MS, type ScorePop } from '../shared/types'
 import { ScorePopBubble } from './ScorePopBubble'
 
-/** Row flash for a long word, by its length (7 stands for 7 or more) */
+/** Row flash only for 7+ letter words (cyan) */
 const WORD_FLASH: Record<number, string> = {
-  5: 'word-flash-mint',
-  6: 'word-flash-forest',
   7: 'word-flash-cyan',
 }
 

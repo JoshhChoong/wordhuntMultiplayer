@@ -356,7 +356,7 @@ export function Board() {
                   className={`flex items-center justify-center border border-ink font-headline text-[clamp(1.25rem,6vw,1.875rem)] font-semibold ${
                     active
                       ? 'scale-[1.04] bg-accent text-paper'
-                      : 'bg-paper text-ink'
+                      : 'bg-accent/10 text-ink'
                   } ${isSpectator ? 'opacity-70' : ''}`}
                 >
                   {letter}
