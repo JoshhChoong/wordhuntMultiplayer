@@ -169,16 +169,6 @@ export function MatchResults() {
       </header>
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
-        {(readyCount > 0 || lobbyCount > 0) && (
-          <p
-            className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted"
-            aria-live="polite"
-          >
-            {readyCount > 0
-              ? `${readyCount}/${playerCount} players ready to play again`
-              : `${lobbyCount}/${playerCount} players returned to lobby`}
-          </p>
-        )}
         <button type="button" onClick={playAgain} className="btn btn-primary">
           Play again
         </button>
@@ -189,6 +179,16 @@ export function MatchResults() {
         >
           Return to lobby
         </button>
+        {(readyCount > 0 || lobbyCount > 0) && (
+          <p
+            className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted"
+            aria-live="polite"
+          >
+            {readyCount > 0
+              ? `${readyCount}/${playerCount} players ready to play again`
+              : `${lobbyCount}/${playerCount} players returned to lobby`}
+          </p>
+        )}
       </div>
 
       {board && (

@@ -72,14 +72,19 @@ export function Lobby() {
   const isHost = host?.id === yourId
   const enoughPlayers = state.players.length >= 2
   const readyIds = state.readyPlayerIds ?? []
+  const lobbyIds = state.lobbyPlayerIds ?? []
   const readyCount = readyIds.filter((id) =>
     state.players.some((p) => p.id === id),
   ).length
   const playerCount = state.players.length
   const youReady = yourId != null && readyIds.includes(yourId)
-  const waitingOnResults =
-    state.phase === 'finished' &&
-    (state.lobbyPlayerIds ?? []).length < playerCount
+  const splitResults = state.phase === 'finished'
+
+  const presenceFlag = (playerId: string): 'ready' | 'lobby' | 'end screen' => {
+    if (readyIds.includes(playerId)) return 'ready'
+    if (!splitResults || lobbyIds.includes(playerId)) return 'lobby'
+    return 'end screen'
+  }
 
   return (
     <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-5 px-5 py-8 sm:gap-6 sm:px-6 sm:py-10 md:max-w-3xl">
@@ -94,16 +99,6 @@ export function Lobby() {
         {copied ? 'Copied!' : 'Copy Invite Link'}
       </button>
 
-      {waitingOnResults && (
-        <p
-          className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted"
-          aria-live="polite"
-        >
-          {(state.lobbyPlayerIds ?? []).length}/{playerCount} players returned to
-          lobby
-        </p>
-      )}
-
       <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-0 md:divide-x md:divide-rule">
         <section className="md:pr-6">
           <h2 className="section-head flex items-baseline justify-between gap-2">
@@ -115,7 +110,7 @@ export function Lobby() {
           <ul className="mt-2 divide-y divide-rule border-y border-rule">
             {state.players.map((p) => {
               const canKick = isHost && state.phase === 'lobby' && p.id !== yourId
-              const isReady = readyIds.includes(p.id)
+              const flag = presenceFlag(p.id)
               return (
                 <li
                   key={p.id}
@@ -132,7 +127,13 @@ export function Lobby() {
                     )}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
-                    {isReady && <span className="badge">Ready</span>}
+                    <span className="badge">
+                      {flag === 'ready'
+                        ? 'Ready'
+                        : flag === 'end screen'
+                          ? 'End screen'
+                          : 'Lobby'}
+                    </span>
                     {p.id === state.hostId && <span className="badge">Host</span>}
                     {canKick && (
                       <button
