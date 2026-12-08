@@ -93,11 +93,15 @@ describe('MatchEngine lobby rules', () => {
     expect(engine.start('p1', BOARD)).toBe('Need at least 2 players')
   })
 
-  it('only host can start', () => {
+  it('starts only when every connected player is ready', () => {
     const engine = new MatchEngine('ROOM', (w) => DICT.has(w))
     engine.join('p1', 'Alice')
     engine.join('p2', 'Bob')
-    expect(engine.start('p2', BOARD)).toBe('Only host can start')
+    expect(engine.setReady('p2', true)).toBeNull()
+    expect(engine.state.phase).toBe('lobby')
+    expect(engine.state.readyPlayerIds).toEqual(['p2'])
+    expect(engine.setReady('p1', true)).toBe('start')
+    expect(engine.state.phase).toBe('countdown')
   })
 
   it('allows late join as spectator after match starts', () => {
@@ -289,17 +293,38 @@ describe('elimination → victory workflow', () => {
     expect(engine.state.hostId).toBe('p2')
   })
 
-  it('play again resets to lobby with cumulative scores cleared', () => {
+  it('play again is a consensus vote and starts when everyone is ready', () => {
     const engine = twoPlayerMatch()
     engine.submit('p1', 'cats', PATHS.cats)
     engine.eliminate()
     expect(engine.state.phase).toBe('finished')
 
-    expect(engine.playAgain('p1')).toBeNull()
-    expect(engine.state.phase).toBe('lobby')
+    expect(engine.playAgain('p2')).toBeNull()
+    expect(engine.state.phase).toBe('finished')
+    expect(engine.state.readyPlayerIds).toEqual(['p2'])
+    expect(engine.state.lobbyPlayerIds).toEqual(['p2'])
+
+    expect(engine.playAgain('p1')).toBe('start')
+    expect(engine.state.phase).toBe('countdown')
     expect(engine.state.players.every((p) => p.score === 0)).toBe(true)
     expect(engine.state.winnerId).toBeNull()
     expect(engine.state.board).toBeNull()
+  })
+
+  it('any player can return to lobby alone from results', () => {
+    const engine = twoPlayerMatch()
+    engine.eliminate()
+    expect(engine.state.phase).toBe('finished')
+
+    expect(engine.returnToLobby('p2')).toBeNull()
+    expect(engine.state.phase).toBe('finished')
+    expect(engine.state.lobbyPlayerIds).toEqual(['p2'])
+    expect(engine.state.readyPlayerIds).toEqual([])
+
+    expect(engine.returnToLobby('p1')).toBeNull()
+    expect(engine.state.phase).toBe('lobby')
+    expect(engine.state.lobbyPlayerIds).toEqual([])
+    expect(engine.state.players.every((p) => p.score === 0)).toBe(true)
   })
 
   it('deals a new board after every elimination', () => {

@@ -186,11 +186,16 @@ export class WordHuntRoom extends Server<Env> {
         case 'JOIN':
           return this.handleJoin(conn, msg.name, msg.intent ?? 'join')
         case 'START_MATCH':
-          return this.handleStart(conn)
+          // Alias for ready=true so older clients / tests still work
+          return this.handleSetReady(conn, true)
+        case 'SET_READY':
+          return this.handleSetReady(conn, Boolean(msg.ready))
         case 'SUBMIT_WORD':
           return this.handleSubmit(conn, msg.word, msg.path)
         case 'PLAY_AGAIN':
           return this.handlePlayAgain(conn)
+        case 'RETURN_TO_LOBBY':
+          return this.handleReturnToLobby(conn)
         case 'KICK':
           return this.handleKick(conn, msg.playerId)
         case 'LEAVE':
@@ -230,10 +235,21 @@ export class WordHuntRoom extends Server<Env> {
 
     const endedMatch = phaseBefore !== 'finished' && this.state.phase === 'finished'
     if (endedMatch) return this.matchEnded()
+
+    // Last holdout left while everyone else was already ready → countdown began
+    if (
+      (phaseBefore === 'lobby' || phaseBefore === 'finished') &&
+      this.state.phase === 'countdown'
+    ) {
+      return this.afterCountdownStarted()
+    }
+
     this.broadcastState()
     this.touchActivity()
     // Only a lobby loses the seat, so only then does the listing change
-    if (phaseBefore === 'lobby') void this.syncLobbyDirectory()
+    if (phaseBefore === 'lobby' || this.state.phase === 'lobby') {
+      void this.syncLobbyDirectory()
+    }
   }
 
   /** Host removes a lobby member and closes their connection. */
@@ -254,12 +270,18 @@ export class WordHuntRoom extends Server<Env> {
 
   // ---- Match flow ----
 
-  private handleStart(conn: Connection) {
-    // A second press of Start while the match is already under way
-    if (conn.id === this.state.hostId && this.state.phase !== 'lobby') return
-    const error = this.engine.beginCountdown(conn.id)
-    if (error) return this.sendError(conn, error)
+  private handleSetReady(conn: Connection, ready: boolean) {
+    const phase = this.state.phase
+    if (phase !== 'lobby' && phase !== 'finished') return
+    const result = this.engine.setReady(conn.id, ready, this.isConnected)
+    if (result === 'start') return this.afterCountdownStarted()
+    if (result) return this.sendError(conn, result)
+    this.roomChanged()
+  }
 
+  /** Countdown is running: announce it, deal the board, and open wave 1 when it ends. */
+  private afterCountdownStarted() {
+    clearTimeout(this.matchTimer)
     this.postChat(chatMessage('system', 'System', 'Match starting!'))
     this.roomChanged()
 
@@ -320,7 +342,15 @@ export class WordHuntRoom extends Server<Env> {
   }
 
   private handlePlayAgain(conn: Connection) {
-    const error = this.engine.playAgain(conn.id, this.isConnected)
+    const result = this.engine.playAgain(conn.id, this.isConnected)
+    if (result === 'start') return this.afterCountdownStarted()
+    if (result) return this.sendError(conn, result)
+    clearTimeout(this.matchTimer)
+    this.roomChanged()
+  }
+
+  private handleReturnToLobby(conn: Connection) {
+    const error = this.engine.returnToLobby(conn.id, this.isConnected)
     if (error) return this.sendError(conn, error)
     clearTimeout(this.matchTimer)
     this.roomChanged()

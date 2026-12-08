@@ -161,6 +161,7 @@ describe.runIf(online)('live PartyKit workflow', () => {
     await host.waitFor((s) => s.players.length >= 2, 8000)
 
     host.send({ type: 'START_MATCH' })
+    guest.send({ type: 'START_MATCH' })
     const playing = await host.waitFor(
       (s) => s.phase === 'playing' && !!s.board,
       60000,
@@ -250,7 +251,7 @@ describe.runIf(online)('live PartyKit workflow', () => {
     ghost.close()
   }, 10000)
 
-  it('rejects non-host start and returns WORD_RESULT for a submit', async () => {
+  it('starts by ready consensus and returns WORD_RESULT for a submit', async () => {
     const room = `W${Math.random().toString(36).slice(2, 6).toUpperCase()}`
     const host = connect(room, 'Host', 'create')
     await host.ready
@@ -259,8 +260,11 @@ describe.runIf(online)('live PartyKit workflow', () => {
     await host.waitFor((s) => s.players.length >= 2, 8000)
 
     guest.send({ type: 'START_MATCH' })
-    await new Promise((r) => setTimeout(r, 400))
-    expect(guest.errors.some((e) => /host/i.test(e))).toBe(true)
+    const guestReady = await host.waitFor(
+      (s) => (s.readyPlayerIds ?? []).includes(guest.yourId!),
+      8000,
+    )
+    expect(guestReady.phase).toBe('lobby')
 
     host.send({ type: 'START_MATCH' })
     const playing = await host.waitFor(

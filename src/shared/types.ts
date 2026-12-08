@@ -60,6 +60,17 @@ export interface RoomState {
   roundHistory: RoundRecap[]
   /** Recent lobby chat (also kept during match for continuity) */
   chat: ChatMessage[]
+  /**
+   * Players who voted ready to start (lobby) or play again (results).
+   * Match starts when every connected player is listed.
+   */
+  readyPlayerIds: string[]
+  /**
+   * Players who left the results screen for the lobby while others may still
+   * be viewing the end screen (`phase` stays `finished` until everyone returns
+   * or a rematch starts).
+   */
+  lobbyPlayerIds: string[]
 }
 
 /** Max players that can join a single room */
@@ -74,8 +85,13 @@ export type ClientMessage =
       intent?: 'create' | 'join'
     }
   | { type: 'START_MATCH' }
+  /** Lobby ready vote — when every connected player is ready, the match starts */
+  | { type: 'SET_READY'; ready: boolean }
   | { type: 'SUBMIT_WORD'; word: string; path: TileCoord[] }
+  /** Results: return to lobby and vote to play again */
   | { type: 'PLAY_AGAIN' }
+  /** Results: return to lobby without voting to play again */
+  | { type: 'RETURN_TO_LOBBY' }
   | { type: 'CHAT'; text: string }
   | { type: 'KICK'; playerId: string }
   /** Explicit leave — don't rely only on websocket close (tab close / Leave button) */

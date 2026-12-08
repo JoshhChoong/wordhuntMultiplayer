@@ -40,8 +40,13 @@ export function emptyRoom(code: string): RoomState {
     missedWordsRecap: [],
     roundHistory: [],
     chat: [],
+    readyPlayerIds: [],
+    lobbyPlayerIds: [],
   }
 }
+
+/** Engine methods that can trigger a match start return this sentinel. */
+export type StartSignal = 'start'
 
 /**
  * The rules of a room: who may join, how a match starts, scores, eliminates
@@ -98,12 +103,41 @@ export class MatchEngine {
       }),
     )
     if (!this.state.hostId) this.state.hostId = id
+    // A new seat invalidates any in-progress ready vote
+    if (phase === 'lobby') this.state.readyPlayerIds = []
     return null
   }
 
-  /** Host starts a match: everyone gets a clean slate and the countdown runs. */
-  beginCountdown(hostId: string): string | null {
-    if (hostId !== this.state.hostId) return 'Only host can start'
+  /**
+   * Ready vote from the lobby, or from a player who already left results.
+   * When every connected player is ready (and there are at least two), the
+   * countdown begins and `'start'` is returned.
+   */
+  setReady(
+    playerId: string,
+    ready: boolean,
+    isConnected: (id: string) => boolean = () => true,
+  ): string | null | StartSignal {
+    const { phase } = this.state
+    const fromResultsLobby =
+      phase === 'finished' && this.state.lobbyPlayerIds.includes(playerId)
+    if (phase !== 'lobby' && !fromResultsLobby) return 'Not in lobby'
+    if (!this.player(playerId)) return 'Not in room'
+
+    this.state.readyPlayerIds = ready
+      ? this.withId(this.state.readyPlayerIds, playerId)
+      : this.state.readyPlayerIds.filter((id) => id !== playerId)
+
+    if (ready && this.allConnectedReady(isConnected)) {
+      if (phase === 'finished') this.resetToLobby(isConnected)
+      const error = this.beginCountdown()
+      return error ?? 'start'
+    }
+    return null
+  }
+
+  /** Everyone gets a clean slate and the countdown runs. */
+  beginCountdown(): string | null {
     if (this.state.phase !== 'lobby') return 'Not in lobby'
     if (this.state.players.length < 2) return 'Need at least 2 players'
 
@@ -119,6 +153,8 @@ export class MatchEngine {
     this.state.winnerId = null
     this.state.missedWordsRecap = []
     this.state.roundHistory = []
+    this.state.readyPlayerIds = []
+    this.state.lobbyPlayerIds = []
     return null
   }
 
@@ -130,9 +166,9 @@ export class MatchEngine {
     this.state.waveEndsAt = Date.now() + WAVE_DURATION_MS
   }
 
-  /** Start straight into wave 1, skipping the countdown wait. */
-  start(hostId: string, board: string[][], words: string[] = []): string | null {
-    const error = this.beginCountdown(hostId)
+  /** Start straight into wave 1, skipping the countdown wait (tests / helpers). */
+  start(_playerId: string, board: string[][], words: string[] = []): string | null {
+    const error = this.beginCountdown()
     if (!error) this.beginMatch({ board, words })
     return error
   }
@@ -232,6 +268,7 @@ export class MatchEngine {
     if (!targetId || targetId === hostId) return 'Cannot kick yourself'
     if (!this.player(targetId)) return 'Player not found'
     this.state.players = this.state.players.filter((p) => p.id !== targetId)
+    this.dropVote(targetId)
     return null
   }
 
@@ -255,29 +292,60 @@ export class MatchEngine {
     } else if (midMatch && player.status === 'active') {
       this.eliminatePlayer(player)
     }
+    this.dropVote(playerId)
     this.handOverHost(playerId, isConnected)
 
     if (midMatch) {
       const active = this.activePlayers()
       if (active.length <= 1) this.finish(active[0]?.id ?? null)
     }
+
+    // Remaining connected players may now all be ready / back in lobby
+    if (this.allConnectedReady(isConnected)) {
+      if (phase === 'finished') this.resetToLobby(isConnected)
+      if (this.state.phase === 'lobby') this.beginCountdown()
+    } else if (phase === 'finished') {
+      this.maybePromoteFinishedLobby(isConnected)
+    }
     return true
   }
 
-  /** Host sends everyone still connected back to the lobby with a clean slate. */
-  playAgain(
-    hostId: string,
+  /**
+   * Results screen: this player returns to the lobby on their own. When every
+   * connected player has returned, the room becomes a normal lobby again.
+   */
+  returnToLobby(
+    playerId: string,
     isConnected: (id: string) => boolean = () => true,
   ): string | null {
-    if (hostId !== this.state.hostId) return 'Only host can restart'
-    const { chat } = this.state
-    const players = this.state.players
-      .filter((p) => isConnected(p.id))
-      .map((p) => createPlayer({ id: p.id, name: p.name }))
-    this.reset()
-    this.state.hostId = isConnected(hostId) ? hostId : (players[0]?.id ?? '')
-    this.state.players = players
-    this.state.chat = chat
+    if (this.state.phase !== 'finished') return 'Match not finished'
+    if (!this.player(playerId)) return 'Not in room'
+    this.state.lobbyPlayerIds = this.withId(this.state.lobbyPlayerIds, playerId)
+    this.maybePromoteFinishedLobby(isConnected)
+    return null
+  }
+
+  /**
+   * Results screen: return to lobby and vote to play again. When every
+   * connected player has voted, the lobby resets and the countdown starts.
+   */
+  playAgain(
+    playerId: string,
+    isConnected: (id: string) => boolean = () => true,
+  ): string | null | StartSignal {
+    if (this.state.phase !== 'finished') return 'Match not finished'
+    if (!this.player(playerId)) return 'Not in room'
+
+    this.state.lobbyPlayerIds = this.withId(this.state.lobbyPlayerIds, playerId)
+    this.state.readyPlayerIds = this.withId(this.state.readyPlayerIds, playerId)
+
+    if (this.allConnectedReady(isConnected)) {
+      this.resetToLobby(isConnected)
+      const error = this.beginCountdown()
+      return error ?? 'start'
+    }
+
+    this.maybePromoteFinishedLobby(isConnected)
     return null
   }
 
@@ -295,6 +363,60 @@ export class MatchEngine {
       others.find((p) => isConnected(p.id)) ??
       others[0]
     this.state.hostId = next?.id ?? ''
+  }
+
+  private withId(ids: string[], id: string): string[] {
+    return ids.includes(id) ? ids : [...ids, id]
+  }
+
+  private dropVote(playerId: string) {
+    this.state.readyPlayerIds = this.state.readyPlayerIds.filter((id) => id !== playerId)
+    this.state.lobbyPlayerIds = this.state.lobbyPlayerIds.filter((id) => id !== playerId)
+  }
+
+  private connectedPlayers(isConnected: (id: string) => boolean): PlayerState[] {
+    return this.state.players.filter((p) => isConnected(p.id))
+  }
+
+  private allConnectedReady(isConnected: (id: string) => boolean): boolean {
+    const connected = this.connectedPlayers(isConnected)
+    if (connected.length < 2) return false
+    return connected.every((p) => this.state.readyPlayerIds.includes(p.id))
+  }
+
+  private allConnectedInLobby(isConnected: (id: string) => boolean): boolean {
+    const connected = this.connectedPlayers(isConnected)
+    if (connected.length === 0) return false
+    return connected.every((p) => this.state.lobbyPlayerIds.includes(p.id))
+  }
+
+  /**
+   * When everyone still connected has left results, fold the room back into a
+   * normal lobby (keep ready votes so a rematch can still start by consensus).
+   */
+  private maybePromoteFinishedLobby(isConnected: (id: string) => boolean) {
+    if (this.state.phase !== 'finished') return
+    if (!this.allConnectedInLobby(isConnected)) return
+    this.resetToLobby(isConnected)
+  }
+
+  /** Drop disconnected seats and restore a clean lobby under the same code. */
+  private resetToLobby(isConnected: (id: string) => boolean) {
+    const { chat, hostId, readyPlayerIds } = this.state
+    const players = this.connectedPlayers(isConnected).map((p) =>
+      createPlayer({ id: p.id, name: p.name }),
+    )
+    const keptReady = readyPlayerIds.filter((id) =>
+      players.some((p) => p.id === id),
+    )
+    this.reset()
+    this.state.hostId = players.some((p) => p.id === hostId)
+      ? hostId
+      : (players[0]?.id ?? '')
+    this.state.players = players
+    this.state.chat = chat
+    this.state.readyPlayerIds = keptReady
+    this.state.lobbyPlayerIds = []
   }
 
   private applyBoard({ board, words }: DealtBoard) {
@@ -339,5 +461,7 @@ export class MatchEngine {
     this.state.winnerId = winnerId
     this.recordMissedWords()
     this.state.missedWordsRecap = sortLongestFirst(this.state.missedWordsRecap)
+    this.state.readyPlayerIds = []
+    this.state.lobbyPlayerIds = []
   }
 }

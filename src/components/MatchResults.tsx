@@ -30,6 +30,7 @@ export function MatchResults() {
   const boardSnapshots = useGameStore((s) => s.boardSnapshots)
   const yourId = useGameStore((s) => s.yourId)
   const playAgain = useGameStore((s) => s.playAgain)
+  const returnToLobby = useGameStore((s) => s.returnToLobby)
   /** "board:player" keys of the leaderboard rows whose words are hidden */
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [previewWord, setPreviewWord] = useState<string | null>(null)
@@ -53,7 +54,15 @@ export function MatchResults() {
   if (!state || state.phase !== 'finished') return null
 
   const winner = state.players.find((p) => p.id === state.winnerId)
-  const host = state.players.find((p) => p.id === state.hostId)
+  const readyIds = state.readyPlayerIds ?? []
+  const lobbyIds = state.lobbyPlayerIds ?? []
+  const playerCount = state.players.length
+  const readyCount = readyIds.filter((id) =>
+    state.players.some((p) => p.id === id),
+  ).length
+  const lobbyCount = lobbyIds.filter((id) =>
+    state.players.some((p) => p.id === id),
+  ).length
   const ranked = board ? rankBoard(board, state.players) : []
   const missed = board
     ? sortLongestFirst(board.missedWords).slice(0, MAX_MISSED_SHOWN)
@@ -160,19 +169,26 @@ export function MatchResults() {
       </header>
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
-        {!host ? (
-          <p className="border-y border-accent px-4 py-3 text-center text-sm italic text-accent">
-            No host detected. Please leave and create a new lobby
-          </p>
-        ) : host.id === yourId ? (
-          <button type="button" onClick={playAgain} className="btn btn-primary">
-            Return to lobby
-          </button>
-        ) : (
-          <p className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted">
-            Waiting for host to start a new game
+        {(readyCount > 0 || lobbyCount > 0) && (
+          <p
+            className="border-y border-rule px-4 py-3 text-center text-sm italic text-muted"
+            aria-live="polite"
+          >
+            {readyCount > 0
+              ? `${readyCount}/${playerCount} players ready to play again`
+              : `${lobbyCount}/${playerCount} players returned to lobby`}
           </p>
         )}
+        <button type="button" onClick={playAgain} className="btn btn-primary">
+          Play again
+        </button>
+        <button
+          type="button"
+          onClick={returnToLobby}
+          className="btn btn-outline"
+        >
+          Return to lobby
+        </button>
       </div>
 
       {board && (

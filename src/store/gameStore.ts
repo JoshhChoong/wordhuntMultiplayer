@@ -72,8 +72,10 @@ interface GameStore {
   connectToRoom: (code: string, intent?: 'create' | 'join') => void
   send: (msg: ClientMessage) => boolean
   startMatch: () => void
+  setReady: (ready: boolean) => void
   submitWord: (word: string, path: TileCoord[]) => void
   playAgain: () => void
+  returnToLobby: () => void
   kickPlayer: (playerId: string) => void
   sendChat: (text: string) => void
   copyInviteLink: () => Promise<void>
@@ -273,7 +275,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   startMatch: () => {
-    get().send({ type: 'START_MATCH' })
+    get().setReady(true)
+  },
+
+  setReady: (ready) => {
+    get().send({ type: 'SET_READY', ready })
   },
 
   submitWord: (word, path) => {
@@ -306,6 +312,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   playAgain: () => {
     get().send({ type: 'PLAY_AGAIN' })
+  },
+
+  returnToLobby: () => {
+    get().send({ type: 'RETURN_TO_LOBBY' })
   },
 
   kickPlayer: (playerId) => {
@@ -506,13 +516,17 @@ function onStateUpdate(
     (next.phase === 'playing' && prev != null && prev.phase !== 'playing')
   if (newMatch) forgetLocalWords()
 
+  const returnedToLobby =
+    next.phase === 'finished' &&
+    (next.lobbyPlayerIds ?? []).includes(yourId)
+
   set({
     state: next,
     boardSnapshots: snapshotsWith(get().boardSnapshots, next),
     yourId,
     roomCode: next.code,
     chat: next.chat ?? [],
-    screen: next.phase === 'lobby' ? 'lobby' : 'match',
+    screen: next.phase === 'lobby' || returnedToLobby ? 'lobby' : 'match',
     error: null,
     connecting: false,
     connected: true,
