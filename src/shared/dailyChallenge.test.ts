@@ -51,19 +51,6 @@ describe('daily challenge', () => {
     expect(a.board).not.toEqual(b.board)
   })
 
-  it('v2 Eastern seed differs from the legacy UTC seed for the same date', async () => {
-    const { hashString, mulberry32 } = await import('./rng')
-    const { generateValidBoard } = await import('./board')
-    const date = '2026-12-09'
-    const legacy = generateValidBoard(
-      undefined,
-      undefined,
-      mulberry32(hashString(`word-hunters-daily:${date}`)),
-    )
-    const current = generateDailyBoard(date)
-    expect(current.board).not.toEqual(legacy.board)
-  })
-
   it('builds frequency buckets from counts', () => {
     const buckets = bucketsFromCounts({ '0': 2, '1000': 5, '500': 1 })
     expect(buckets.map((b) => [b.label, b.count])).toEqual([

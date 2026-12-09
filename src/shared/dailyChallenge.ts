@@ -8,11 +8,6 @@ export const DAILY_PLAYER_ID = 'daily-player'
 export const DAILY_SCORE_BUCKET = 500
 /** Board-of-the-day rolls over at midnight in this zone (EST/EDT). */
 export const DAILY_TIME_ZONE = 'America/New_York'
-/**
- * Bump when the daily schedule/seed scheme changes. v2 = Eastern midnight +
- * one-time wipe of UTC-era boards / local completions / stats keys.
- */
-export const DAILY_EPOCH = 'v2'
 
 /** Eastern calendar day key shared by every client for the board-of-the-day. */
 export function dailyDateKey(now = new Date()): string {
@@ -32,14 +27,14 @@ export function dailyDateKey(now = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
-/** Storage / seed namespace for this daily epoch. */
-export function dailyEpochKey(dateKey: string = dailyDateKey()): string {
-  return `${DAILY_EPOCH}:${dateKey}`
+/** Durable Object / seed namespace keyed by Eastern calendar day. */
+export function dailyStatsStorageKey(dateKey: string = dailyDateKey()): string {
+  return `eastern:${dateKey}`
 }
 
 /** Same board worldwide for a given Eastern calendar date. */
 export function generateDailyBoard(dateKey: string = dailyDateKey()): DealtBoard {
-  const rng = mulberry32(hashString(`word-hunters-daily:${dailyEpochKey(dateKey)}`))
+  const rng = mulberry32(hashString(`word-hunters-daily-eastern:${dateKey}`))
   return generateValidBoard(undefined, undefined, rng)
 }
 
@@ -58,7 +53,7 @@ export function sameDailyBoard(a: string[][], b: string[][]): boolean {
 
 /**
  * True only when the saved run is for this Eastern day *and* matches that day's
- * board. Rejects leftovers from the old UTC day key (same YYYY-MM-DD, wrong board).
+ * board. After midnight, yesterday's save no longer matches and is discarded.
  */
 export function isCurrentDailyResult(
   result: { date: string; board: string[][] },

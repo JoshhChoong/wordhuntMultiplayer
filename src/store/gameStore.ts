@@ -460,7 +460,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     preloadWordBank()
 
     const date = dailyDateKey()
-    // Force today's Eastern board (v2 seed) — never reuse an in-memory deal
+    // Always deal from today's Eastern date — never reuse a cached board
     takeDailyBoard(date)
 
     if (hasCompletedDaily(date)) {
