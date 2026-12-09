@@ -39,7 +39,8 @@ export function DailyStats() {
   const statsForToday =
     dailyStats && dailyDate && dailyStats.date === dailyDate ? dailyStats : null
   const buckets = statsForToday?.buckets ?? []
-  const median = statsForToday?.median ?? null
+  const median =
+    statsForToday?.median ?? statsForToday?.average ?? null
   const highScore = statsForToday?.highScore ?? null
 
   const markers = useMemo(() => {

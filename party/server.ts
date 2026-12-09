@@ -201,17 +201,44 @@ export class DailyChallenge extends DurableObject<Env> {
     await this.ctx.storage.put(dailyStatsStorageKey(date), record)
   }
 
-  private payload(date: string, record: DayStatsRecord, score?: number) {
-    const scores = Object.values(record.submissions)
+  private payload(
+    date: string,
+    record: DayStatsRecord,
+    score?: number,
+    clientId?: string,
+  ) {
+    const submissions = { ...record.submissions }
+    const counts = { ...record.counts }
+    let total = record.total
+
+    // If this client finished but isn't in storage yet (race / failed POST),
+    // fold their score into the response so rank + frequency chart match.
+    if (
+      score != null &&
+      clientId &&
+      submissions[clientId] == null
+    ) {
+      submissions[clientId] = score
+      const bucket = String(scoreBucketMin(score))
+      counts[bucket] = (counts[bucket] ?? 0) + 1
+      total += 1
+    } else if (score != null) {
+      const scores = Object.values(submissions)
+      if (scores.length === 0 || rankForScore(scores, score) > total) {
+        const bucket = String(scoreBucketMin(score))
+        counts[bucket] = (counts[bucket] ?? 0) + 1
+        total += 1
+        submissions[`__pending:${score}`] = score
+      }
+    }
+
+    const scores = Object.values(submissions)
     return {
       date,
-      total: record.total,
-      counts: record.counts,
-      buckets: bucketsFromCounts(record.counts),
-      rank:
-        score == null || record.total === 0
-          ? null
-          : rankForScore(scores, score),
+      total,
+      counts,
+      buckets: bucketsFromCounts(counts),
+      rank: score == null || total === 0 ? null : rankForScore(scores, score),
       median: medianScore(scores),
       highScore: highScoreOf(scores),
     }
@@ -225,8 +252,11 @@ export class DailyChallenge extends DurableObject<Env> {
       scoreParam == null || scoreParam === ''
         ? undefined
         : Math.max(0, Math.floor(Number(scoreParam) || 0))
+    const clientId = String(url.searchParams.get('clientId') ?? '').slice(0, 80)
     const record = await this.record(date)
-    return dailyJson(this.payload(date, record, score))
+    return dailyJson(
+      this.payload(date, record, score, clientId || undefined),
+    )
   }
 
   private async submit(request: Request): Promise<Response> {

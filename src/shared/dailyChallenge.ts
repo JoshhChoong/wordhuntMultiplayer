@@ -81,6 +81,8 @@ export interface DailyStatsPayload {
   rank?: number | null
   /** Exact median of today's scores, rounded to the nearest ones. Null if < 3 players. */
   median?: number | null
+  /** @deprecated Prefer `median`. Still accepted when reading older worker payloads. */
+  average?: number | null
   /** Highest score submitted today. Null if nobody has finished. */
   highScore?: number | null
 }
@@ -115,6 +117,53 @@ export function highScoreOf(scores: Iterable<number>): number | null {
     if (max == null || n > max) max = n
   }
   return max
+}
+
+/**
+ * Build a stats view that includes the local player's score when it is missing
+ * from the server field (failed submit / race). Fixes "#4 of 3" and a
+ * zero-height "your score" bar on the frequency chart.
+ */
+export function ensurePlayerInDailyStats(
+  stats: DailyStatsPayload,
+  score: number,
+): DailyStatsPayload {
+  const safeScore = Math.max(0, Math.floor(Number(score) || 0))
+  const bucket = stats.buckets.find(
+    (b) => safeScore >= b.min && safeScore < b.max,
+  )
+  const missingFromChart = !bucket || bucket.count <= 0
+  const rankPastTotal =
+    stats.rank != null && stats.total > 0 && stats.rank > stats.total
+  const emptyField =
+    stats.total <= 0 && stats.buckets.every((b) => b.count <= 0)
+
+  if (!missingFromChart && !rankPastTotal && !emptyField) return stats
+
+  const counts: Record<string, number> = {}
+  for (const b of stats.buckets) {
+    if (b.count > 0) counts[String(b.min)] = b.count
+  }
+  const key = String(scoreBucketMin(safeScore))
+  counts[key] = (counts[key] ?? 0) + 1
+
+  const scoresForMath = Object.entries(counts).flatMap(([min, c]) => {
+    const m = Number(min)
+    if (m === scoreBucketMin(safeScore) && c > 0) {
+      return [safeScore, ...Array.from({ length: c - 1 }, () => m)]
+    }
+    return Array.from({ length: c }, () => m)
+  })
+  const total = scoresForMath.length
+
+  return {
+    ...stats,
+    total,
+    buckets: bucketsFromCounts(counts),
+    rank: Math.min(rankForScore(scoresForMath, safeScore), total),
+    median: medianScore(scoresForMath),
+    highScore: highScoreOf(scoresForMath),
+  }
 }
 
 /** Fold raw bucket counts (keyed by bucket min) into chart rows. */

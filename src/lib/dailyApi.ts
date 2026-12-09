@@ -1,6 +1,7 @@
 import {
   bucketsFromCounts,
   dailyDateKey,
+  ensurePlayerInDailyStats,
   type DailyStatsPayload,
   type ScoreBucket,
 } from '../shared/dailyChallenge'
@@ -23,6 +24,7 @@ function parseStatsPayload(
     buckets?: ScoreBucket[]
     counts?: Record<string, number>
     rank?: number | null
+    average?: number | null
     median?: number | null
     highScore?: number | null
   },
@@ -37,7 +39,7 @@ function parseStatsPayload(
       ? null
       : Math.max(1, Math.floor(Number(data.rank)))
   const total = Number(data.total) || 0
-  const medianRaw = data.median
+  const medianRaw = data.median ?? data.average
   const median =
     medianRaw == null || !Number.isFinite(Number(medianRaw)) || total < 3
       ? null
@@ -47,7 +49,7 @@ function parseStatsPayload(
     highRaw == null || !Number.isFinite(Number(highRaw)) || total < 1
       ? null
       : Math.max(0, Math.round(Number(highRaw)))
-  return {
+  const parsed: DailyStatsPayload = {
     date: data.date ?? fallbackDate,
     total,
     buckets,
@@ -55,6 +57,7 @@ function parseStatsPayload(
     median,
     highScore,
   }
+  return parsed
 }
 
 export async function fetchDailyStats(
@@ -67,13 +70,18 @@ export async function fetchDailyStats(
 
   const params = new URLSearchParams({ date })
   if (score != null) params.set('score', String(score))
+  params.set('clientId', dailyClientId())
   const res = await fetch(`${base}/daily/stats?${params}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     cache: 'no-store',
   })
   if (!res.ok) throw new Error('Could not load daily stats')
-  return parseStatsPayload((await res.json()) as Parameters<typeof parseStatsPayload>[0], date)
+  const parsed = parseStatsPayload(
+    (await res.json()) as Parameters<typeof parseStatsPayload>[0],
+    date,
+  )
+  return score != null ? ensurePlayerInDailyStats(parsed, score) : parsed
 }
 
 export async function submitDailyScore(
@@ -98,5 +106,9 @@ export async function submitDailyScore(
     cache: 'no-store',
   })
   if (!res.ok) throw new Error('Could not submit daily score')
-  return parseStatsPayload((await res.json()) as Parameters<typeof parseStatsPayload>[0], date)
+  const parsed = parseStatsPayload(
+    (await res.json()) as Parameters<typeof parseStatsPayload>[0],
+    date,
+  )
+  return ensurePlayerInDailyStats(parsed, score)
 }

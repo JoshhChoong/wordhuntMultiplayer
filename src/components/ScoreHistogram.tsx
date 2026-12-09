@@ -33,6 +33,11 @@ export type MarkerStyle = {
   showValue?: boolean
   /** Axis caption color; defaults to `outline` when omitted */
   labelColor?: string
+  /**
+   * When the score’s range has count 0, place the outline on the nearest
+   * occupied range instead (label still shows the exact score).
+   */
+  snapToNearestOccupied?: boolean
 }
 
 /** One score callout placed on the chart. */
@@ -60,6 +65,8 @@ export const MARKER_MEDIAN: MarkerStyle = {
   fill: undefined,
   fullHeight: true,
   showValue: true,
+  /** If the median lands in an empty range, snap the outline to a nearby bar */
+  snapToNearestOccupied: true,
 }
 
 export const MARKER_HIGH: MarkerStyle = {
@@ -291,6 +298,37 @@ function labelOrder(id: string): number {
   return 3
 }
 
+/**
+ * If `fromIndex` is empty (or missing), return the nearest column with count > 0.
+ * Ties break toward the higher score range.
+ */
+function nearestOccupiedIndex(
+  columns: ScoreBucket[],
+  fromIndex: number,
+  score: number,
+): number {
+  if (
+    fromIndex >= 0 &&
+    fromIndex < columns.length &&
+    columns[fromIndex]!.count > 0
+  ) {
+    return fromIndex
+  }
+
+  let best = -1
+  let bestDist = Infinity
+  for (let i = 0; i < columns.length; i++) {
+    if (columns[i]!.count <= 0) continue
+    const mid = (columns[i]!.min + columns[i]!.max) / 2
+    const dist = Math.abs(mid - score)
+    if (dist < bestDist || (dist === bestDist && i > best)) {
+      bestDist = dist
+      best = i
+    }
+  }
+  return best >= 0 ? best : Math.max(0, fromIndex)
+}
+
 const LABEL_LINE_H = 12
 /** Approx mono 10px character width for collision tests. */
 const LABEL_CHAR_W = 6.2
@@ -379,12 +417,31 @@ export function ScoreHistogram({
   const yMax = niceYMax(maxCount)
   const ticks = yTicks(yMax)
 
-  // Place each marker on its 1000-point region column
+  // Place each marker on its 1000-point region column (median may snap)
   const placed = markers
     .map((m) => {
       const region = regionMin(m.score)
-      const index = columns.findIndex((b) => region >= b.min && region < b.max)
-      return index >= 0 ? { ...m, index } : null
+      let index = columns.findIndex((b) => region >= b.min && region < b.max)
+      if (index < 0) {
+        // Past the last column — start from the end for snap search
+        index = columns.length - 1
+      }
+      if (m.style.snapToNearestOccupied) {
+        index = nearestOccupiedIndex(columns, index, m.score)
+      } else if (columns[index]?.count === 0 && index >= 0) {
+        // Non-snap markers on empty columns still need a valid index for labels;
+        // keep index so we can show the caption, bar overlay uses bar height 0→min
+      }
+      if (index < 0) return null
+      // Skip drawing on empty columns unless we snapped (or it's your score)
+      if (
+        columns[index]!.count <= 0 &&
+        m.style.id !== 'yours' &&
+        !m.style.snapToNearestOccupied
+      ) {
+        return null
+      }
+      return { ...m, index }
     })
     .filter((m): m is ScoreMarker & { index: number } => m != null)
 

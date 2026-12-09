@@ -12,7 +12,7 @@ import { scoreWord } from '../shared/scoring'
 import { validatePath } from '../shared/solver'
 import {
   COUNTDOWN_MS,
-  WAVE_DURATION_MS,
+  DAILY_WAVE_DURATION_MS,
   type RoomState,
   type TileCoord,
 } from '../shared/types'
@@ -102,7 +102,7 @@ export function beginDailyPlaying(state: RoomState, dealt: DealtBoard): RoomStat
     allPossibleWords: dealt.words,
     boardWordsFound: [],
     wave: 1,
-    waveEndsAt: Date.now() + WAVE_DURATION_MS,
+    waveEndsAt: Date.now() + DAILY_WAVE_DURATION_MS,
     countdownEndsAt: 0,
   }
 }

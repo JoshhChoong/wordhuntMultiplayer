@@ -7,6 +7,7 @@ import {
   generateDailyBoard,
   isCurrentDailyResult,
   isDailyChallengePath,
+  ensurePlayerInDailyStats,
   highScoreOf,
   medianScore,
   rankForScore,
@@ -130,5 +131,29 @@ describe('daily challenge', () => {
     expect(highScoreOf([])).toBe(null)
     expect(highScoreOf([100, 900, 400])).toBe(900)
     expect(highScoreOf([11500, 5200, 1200])).toBe(11500)
+  })
+
+  it('merges a missing local score into stats so rank and chart match', () => {
+    const stats = ensurePlayerInDailyStats(
+      {
+        date: '2026-12-09',
+        total: 3,
+        rank: 4,
+        buckets: [
+          { min: 0, max: 500, label: '0-499', count: 0 },
+          { min: 500, max: 1000, label: '500-999', count: 0 },
+          { min: 8000, max: 8500, label: '8000-8499', count: 1 },
+          { min: 9000, max: 9500, label: '9000-9499', count: 1 },
+          { min: 10000, max: 10500, label: '10000-10499', count: 1 },
+        ],
+        median: 9300,
+        highScore: 10400,
+      },
+      500,
+    )
+    expect(stats.total).toBe(4)
+    expect(stats.rank).toBeLessThanOrEqual(stats.total)
+    const yours = stats.buckets.find((b) => 500 >= b.min && 500 < b.max)
+    expect(yours?.count).toBe(1)
   })
 })

@@ -3,7 +3,12 @@ import { useGameStore } from '../store/gameStore'
 import { playCountdownTick, playDangerPulse } from '../lib/audio'
 import { useNow } from '../lib/useNow'
 import { pickEliminationVictim } from '../shared/elimination'
-import { COUNTDOWN_MS, WAVE_DURATION_MS, type ScorePop } from '../shared/types'
+import {
+  COUNTDOWN_MS,
+  DAILY_WAVE_DURATION_MS,
+  WAVE_DURATION_MS,
+  type ScorePop,
+} from '../shared/types'
 import { ScorePopBubble } from './ScorePopBubble'
 
 /** Row flash only for 7+ letter words (cyan) */
@@ -30,8 +35,9 @@ export function EliminationHud() {
   const endsAt = isCountdown ? state?.countdownEndsAt ?? 0 : state?.waveEndsAt ?? 0
   const remainingMs = Math.max(0, endsAt - now)
   const remainingSec = Math.ceil(remainingMs / 1000)
+  const waveDuration = dailyMode ? DAILY_WAVE_DURATION_MS : WAVE_DURATION_MS
   const waveProgress =
-    remainingMs / (isCountdown ? COUNTDOWN_MS : WAVE_DURATION_MS)
+    remainingMs / (isCountdown ? COUNTDOWN_MS : waveDuration)
   const inDangerZone = !isCountdown && remainingSec <= 10 && remainingSec > 0
 
   // One sound per second that passes

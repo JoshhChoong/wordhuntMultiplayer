@@ -138,7 +138,10 @@ export interface ScorePop {
   at: number
 }
 
+/** Battle royale wave length */
 export const WAVE_DURATION_MS = 60_000
+/** Solo daily challenge board length */
+export const DAILY_WAVE_DURATION_MS = 90_000
 export const COUNTDOWN_MS = 3_000
 export const MIN_BOARD_WORDS = 40
 /** Every board holds at least this many words of exactly seven letters */

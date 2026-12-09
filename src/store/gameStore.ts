@@ -32,7 +32,7 @@ import {
   normalizeRoomCode,
 } from '../shared/roomCode'
 import { scoreWord } from '../shared/scoring'
-import { COUNTDOWN_MS, WAVE_DURATION_MS } from '../shared/types'
+import { COUNTDOWN_MS, DAILY_WAVE_DURATION_MS } from '../shared/types'
 import type {
   ChatMessage,
   ClientMessage,
@@ -615,7 +615,7 @@ function beginDailyRun(name: string, date: string) {
       state: playing,
       boardSnapshots: [{ wave: 1, board: copyBoard(board.board) }],
     })
-    dailyTimer = setTimeout(() => finishDailyRun(), WAVE_DURATION_MS)
+    dailyTimer = setTimeout(() => finishDailyRun(), DAILY_WAVE_DURATION_MS)
   }, COUNTDOWN_MS)
 }
 
