@@ -484,22 +484,30 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   showDailyHowYouDid: () => {
     if (!get().dailyMode) return
-    set({ screen: 'dailyStats', dailyStatsLoading: true })
+    set({ screen: 'dailyStats', dailyStatsLoading: true, dailyStats: null })
     void get().refreshDailyStats()
   },
 
   refreshDailyStats: async () => {
-    const date = get().dailyDate ?? dailyDateKey()
+    // Always key the frequency chart to today's Eastern date, even if this
+    // tab was left open past midnight with yesterday's dailyDate still set.
+    const date = dailyDateKey()
+    const saved = loadDailyResult(date)
     const score =
-      get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score ??
-      loadDailyResult(date)?.score
-    set({ dailyStatsLoading: true })
+      (get().dailyDate === date
+        ? get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score
+        : undefined) ?? saved?.score
+    set({
+      dailyDate: date,
+      dailyStatsLoading: true,
+      dailyStats: null,
+    })
     try {
       const stats = await fetchDailyStats(date, score)
-      if ((get().dailyDate ?? dailyDateKey()) !== date) return
+      if (dailyDateKey() !== date) return
       set({ dailyStats: stats, dailyStatsLoading: false })
     } catch {
-      if ((get().dailyDate ?? dailyDateKey()) !== date) return
+      if (dailyDateKey() !== date) return
       set({ dailyStatsLoading: false })
     }
   },

@@ -46,6 +46,12 @@ const CORS_HEADERS: HeadersInit = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 }
+
+const DAILY_HEADERS: HeadersInit = {
+  ...CORS_HEADERS,
+  // Frequency chart must never serve a cached previous day / stale totals
+  'Cache-Control': 'no-store',
+}
 const PHASES: unknown[] = ['lobby', 'countdown', 'playing', 'finished']
 
 const KICK_BAN_MS = 60_000
@@ -53,8 +59,16 @@ const KICKED_REASON = 'You were removed from the lobby by the host'
 const NO_ROOM_REASON =
   'No lobby found with that code. Check the code or create a new lobby.'
 
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: CORS_HEADERS })
+function json(
+  body: unknown,
+  status = 200,
+  headers: HeadersInit = CORS_HEADERS,
+): Response {
+  return Response.json(body, { status, headers })
+}
+
+function dailyJson(body: unknown, status = 200): Response {
+  return json(body, status, DAILY_HEADERS)
 }
 
 /** The one directory instance that every room reports to. */
@@ -202,7 +216,7 @@ export class DailyChallenge extends DurableObject<Env> {
         ? undefined
         : Math.max(0, Math.floor(Number(scoreParam) || 0))
     const record = await this.record(date)
-    return json(this.payload(date, record, score))
+    return dailyJson(this.payload(date, record, score))
   }
 
   private async submit(request: Request): Promise<Response> {
@@ -210,13 +224,13 @@ export class DailyChallenge extends DurableObject<Env> {
     try {
       body = (await request.json()) as typeof body
     } catch {
-      return json({ error: 'Invalid JSON' }, 400)
+      return dailyJson({ error: 'Invalid JSON' }, 400)
     }
 
     const date = normalizeDailyDate(body.date)
     const score = Math.max(0, Math.floor(Number(body.score) || 0))
     const clientId = String(body.clientId ?? '').slice(0, 80)
-    if (!clientId) return json({ error: 'clientId required' }, 400)
+    if (!clientId) return dailyJson({ error: 'clientId required' }, 400)
 
     const record = await this.record(date)
     if (record.submissions[clientId] == null) {
@@ -226,7 +240,7 @@ export class DailyChallenge extends DurableObject<Env> {
       record.submissions[clientId] = score
       await this.ctx.storage.put(date, record)
     }
-    return json(this.payload(date, record, score))
+    return dailyJson(this.payload(date, record, score))
   }
 }
 

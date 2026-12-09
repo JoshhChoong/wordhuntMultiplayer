@@ -16,9 +16,21 @@ export function DailyStats() {
     void refreshDailyStats()
   }, [refreshDailyStats])
 
+  // Refetch when returning to the tab after Eastern midnight
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refreshDailyStats()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refreshDailyStats])
+
   const score =
     state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score ?? 0
-  const buckets = dailyStats?.buckets ?? []
+  // Ignore a stale payload from a previous Eastern day
+  const statsForToday =
+    dailyStats && dailyDate && dailyStats.date === dailyDate ? dailyStats : null
+  const buckets = statsForToday?.buckets ?? []
   const maxCount = Math.max(1, ...buckets.map((b) => b.count))
   const yourBucket = buckets.find((b) => score >= b.min && score < b.max)
 
@@ -52,11 +64,11 @@ export function DailyStats() {
               You ranked
             </p>
             <p className="mt-1 font-masthead text-4xl font-black tabular-nums text-ink sm:text-5xl">
-              {dailyStats?.rank != null ? `#${dailyStats.rank}` : '—'}
+              {statsForToday?.rank != null ? `#${statsForToday.rank}` : '—'}
             </p>
             <p className="mt-1 font-headline text-base italic leading-snug text-ink sm:text-lg">
-              {dailyStats?.rank != null && dailyStats.total > 0
-                ? `of ${dailyStats.total} player${dailyStats.total === 1 ? '' : 's'} today`
+              {statsForToday?.rank != null && statsForToday.total > 0
+                ? `of ${statsForToday.total} player${statsForToday.total === 1 ? '' : 's'} today`
                 : dailyStatsLoading
                   ? 'Ranking…'
                   : 'today'}
@@ -71,7 +83,7 @@ export function DailyStats() {
           <p className="text-sm italic text-muted">Loading results…</p>
         ) : buckets.length === 0 ? (
           <p className="text-sm italic text-muted">
-            No other scores yet. Check back as more hunters finish today.
+            No scores for today yet. Check back as more hunters finish.
           </p>
         ) : (
           <ul className="flex flex-col gap-2" aria-label="Score frequency">

@@ -54,6 +54,7 @@ export async function fetchDailyStats(
   const res = await fetch(`${base}/daily/stats?${params}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
+    cache: 'no-store',
   })
   if (!res.ok) throw new Error('Could not load daily stats')
   return parseStatsPayload((await res.json()) as Parameters<typeof parseStatsPayload>[0], date)
@@ -77,6 +78,7 @@ export async function submitDailyScore(
       score,
       clientId: dailyClientId(),
     }),
+    cache: 'no-store',
   })
   if (!res.ok) throw new Error('Could not submit daily score')
   return parseStatsPayload((await res.json()) as Parameters<typeof parseStatsPayload>[0], date)
