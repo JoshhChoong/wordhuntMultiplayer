@@ -17,7 +17,6 @@ export const BRAINROT_WORDS: Record<string, string> = {
   sus: 'Suspicious, shady, or untrustworthy.',
   bussin: 'Ts bussin no cap ong',
   yeet: 'To throw something forcefully or exclaim in excitement.',
-  zesty: 'Flamboyant, overly expressive, or spirited.',
   bozo: 'A foolish or clueless person.',
   noob: 'An inexperienced newcomer at a game or skill.',
   leet: 'Elite; skilled at gaming or internet culture.',
