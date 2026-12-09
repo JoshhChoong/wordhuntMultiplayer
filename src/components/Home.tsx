@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { roomFromUrl } from '../lib/roomUrl'
+import { isDailyChallengePath } from '../shared/dailyChallenge'
 import { ROOM_CODE_LENGTH } from '../shared/roomCode'
 import { useGameStore } from '../store/gameStore'
 import { LobbyList } from './LobbyList'
@@ -15,19 +16,20 @@ export function Home() {
   const clearError = useGameStore((s) => s.clearError)
 
   const inviteCode = roomFromUrl()
+  const dailyLink = isDailyChallengePath(window.location.pathname)
   const [digits, setDigits] = useState(() =>
     inviteCode ? inviteCode.split('') : Array<string>(ROOM_CODE_LENGTH).fill(''),
   )
   const [nameError, setNameError] = useState(false)
   const nameRef = useRef<HTMLInputElement | null>(null)
 
-  // Invite links: prefill the code and focus the name field — never auto-join as "Player"
+  // Invite / daily links: focus the name field — never auto-continue as "Player"
   useEffect(() => {
-    if (!inviteCode) return
-    setDigits(inviteCode.split(''))
+    if (inviteCode) setDigits(inviteCode.split(''))
+    if (!inviteCode && !dailyLink) return
     const id = window.setTimeout(() => nameRef.current?.focus(), 50)
     return () => clearTimeout(id)
-  }, [inviteCode])
+  }, [inviteCode, dailyLink])
 
   const hasName = displayName.trim().length > 0
   const typedCode = digits.every(Boolean) ? digits.join('') : null
@@ -61,6 +63,10 @@ export function Home() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
+    if (dailyLink && !inviteCode) {
+      onDailyChallenge()
+      return
+    }
     join(typedCode ?? inviteCode)
   }
 
@@ -79,6 +85,12 @@ export function Home() {
           </p>
         )}
 
+        {dailyLink && !inviteCode && (
+          <p className="drop-cap -mt-2 text-base leading-relaxed text-ink sm:-mt-4">
+            Enter a display name to play today&apos;s daily challenge.
+          </p>
+        )}
+
         <form className="flex flex-col gap-8" onSubmit={onSubmit}>
           <label className="flex flex-col gap-2">
             <span className="meta">Display name</span>
@@ -91,8 +103,8 @@ export function Home() {
               maxLength={16}
               placeholder="Your name"
               autoComplete="nickname"
-              enterKeyHint={inviteCode ? 'go' : 'done'}
-              autoFocus={!!inviteCode && !hasName}
+              enterKeyHint={inviteCode || dailyLink ? 'go' : 'done'}
+              autoFocus={(!!inviteCode || dailyLink) && !hasName}
               onChange={(e) => {
                 setDisplayName(e.target.value)
                 if (e.target.value.trim()) setNameError(false)
@@ -117,6 +129,19 @@ export function Home() {
                 className="btn-text min-h-11 self-center"
               >
                 Or create your own lobby
+              </button>
+            </div>
+          ) : dailyLink ? (
+            <div className="flex flex-col gap-3">
+              <button type="submit" className="btn btn-primary">
+                Play Daily Challenge
+              </button>
+              <button
+                type="button"
+                onClick={onCreateLobby}
+                className="btn-text min-h-11 self-center"
+              >
+                Or create a lobby instead
               </button>
             </div>
           ) : (
@@ -149,7 +174,7 @@ export function Home() {
           )}
         </form>
 
-        {!inviteCode && <LobbyList onJoin={join} />}
+        {!inviteCode && !dailyLink && <LobbyList onJoin={join} />}
 
         {error && (
           <div

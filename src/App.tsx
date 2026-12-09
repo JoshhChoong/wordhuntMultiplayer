@@ -46,16 +46,17 @@ function MatchView() {
 
 export default function App() {
   const screen = useGameStore((s) => s.screen)
-  const displayName = useGameStore((s) => s.displayName)
   const openDailyChallenge = useGameStore((s) => s.openDailyChallenge)
 
-  // Shared links land on /daily-challenge — open the flow once a name exists
+  // Shared links: if a name is already cached, skip Home and open daily.
+  // Otherwise Home prompts for a name and continues on submit (don't open mid-typing).
   useEffect(() => {
     if (!isDailyChallengePath(window.location.pathname)) return
-    if (screen !== 'home') return
+    const { screen: current, displayName } = useGameStore.getState()
+    if (current !== 'home') return
     if (!displayName.trim()) return
     openDailyChallenge()
-  }, [screen, displayName, openDailyChallenge])
+  }, [openDailyChallenge])
 
   return (
     <>
