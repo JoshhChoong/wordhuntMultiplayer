@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { BRAINROT_WORDS } from '../shared/brainrotWords'
 import wordBankUrl from '../shared/wordbank.json?url'
 
 /** word -> definition for every playable word (built by scripts/build-wordbank.mjs). */
@@ -10,6 +11,11 @@ const hasOwn = Object.prototype.hasOwnProperty
 let bank: WordBank | null = null
 let loading = false
 const listeners = new Set<() => void>()
+
+/** Scrabble bank plus runtime slang extras (brainrot overrides on key clash). */
+function withExtras(loaded: WordBank): WordBank {
+  return { ...loaded, ...BRAINROT_WORDS }
+}
 
 /** Cache Storage needs a secure context and can be blocked (e.g. private browsing). */
 async function openCache(): Promise<Cache | null> {
@@ -53,7 +59,7 @@ export function preloadWordBank(): void {
   loading = true
   fetchWordBank()
     .then((loaded) => {
-      bank = loaded
+      bank = withExtras(loaded)
       for (const listener of listeners) listener()
     })
     .catch(() => {
@@ -66,6 +72,7 @@ export function preloadWordBank(): void {
 
 /** Whether `word` (lowercase) is playable, or null while the bank is not in memory yet. */
 export function isPlayableWord(word: string): boolean | null {
+  if (hasOwn.call(BRAINROT_WORDS, word)) return true
   return bank ? hasOwn.call(bank, word) : null
 }
 
@@ -79,5 +86,7 @@ function subscribe(listener: () => void) {
 /** Definition of `word`, re-rendering once the bank arrives. Undefined if there is none. */
 export function useDefinition(word: string | null): string | undefined {
   const loaded = useSyncExternalStore(subscribe, () => bank)
-  return word && loaded && hasOwn.call(loaded, word) ? loaded[word] : undefined
+  if (!word) return undefined
+  if (hasOwn.call(BRAINROT_WORDS, word)) return BRAINROT_WORDS[word]
+  return loaded && hasOwn.call(loaded, word) ? loaded[word] : undefined
 }
