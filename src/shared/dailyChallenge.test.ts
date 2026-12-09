@@ -5,6 +5,7 @@ import {
   dailyDateKey,
   dailyShareMessage,
   generateDailyBoard,
+  isCurrentDailyResult,
   isDailyChallengePath,
   rankForScore,
   scoreBucketMin,
@@ -18,6 +19,22 @@ describe('daily challenge', () => {
     // EDT (UTC-4)
     expect(dailyDateKey(new Date('2026-07-09T03:59:00.000Z'))).toBe('2026-07-08')
     expect(dailyDateKey(new Date('2026-07-09T04:00:00.000Z'))).toBe('2026-07-09')
+  })
+
+  it('rejects a saved result whose board is not today Eastern board', () => {
+    const today = '2026-12-09'
+    const todayBoard = generateDailyBoard(today).board
+    const yesterdayBoard = generateDailyBoard('2026-12-08').board
+    expect(
+      isCurrentDailyResult({ date: today, board: todayBoard }, today),
+    ).toBe(true)
+    // Same date string as today, but board from another day (old UTC collision)
+    expect(
+      isCurrentDailyResult({ date: today, board: yesterdayBoard }, today),
+    ).toBe(false)
+    expect(
+      isCurrentDailyResult({ date: '2026-12-08', board: todayBoard }, today),
+    ).toBe(false)
   })
 
   it('deals the same board for the same date', () => {

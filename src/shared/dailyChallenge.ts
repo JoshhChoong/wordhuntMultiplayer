@@ -11,19 +11,52 @@ export const DAILY_TIME_ZONE = 'America/New_York'
 
 /** Eastern calendar day key shared by every client for the board-of-the-day. */
 export function dailyDateKey(now = new Date()): string {
-  // en-CA yields YYYY-MM-DD; timeZone applies Eastern midnight rollover.
-  return new Intl.DateTimeFormat('en-CA', {
+  // formatToParts avoids locale punctuation quirks; midnight is America/New_York.
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: DAILY_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now)
+  }).formatToParts(now)
+  const year = parts.find((p) => p.type === 'year')?.value
+  const month = parts.find((p) => p.type === 'month')?.value
+  const day = parts.find((p) => p.type === 'day')?.value
+  if (!year || !month || !day) {
+    throw new Error('Failed to format Eastern daily date')
+  }
+  return `${year}-${month}-${day}`
 }
 
 /** Same board worldwide for a given Eastern calendar date. */
 export function generateDailyBoard(dateKey: string = dailyDateKey()): DealtBoard {
   const rng = mulberry32(hashString(`word-hunters-daily:${dateKey}`))
   return generateValidBoard(undefined, undefined, rng)
+}
+
+export function sameDailyBoard(a: string[][], b: string[][]): boolean {
+  if (a.length !== b.length) return false
+  for (let r = 0; r < a.length; r++) {
+    const rowA = a[r]
+    const rowB = b[r]
+    if (!rowA || !rowB || rowA.length !== rowB.length) return false
+    for (let c = 0; c < rowA.length; c++) {
+      if (rowA[c] !== rowB[c]) return false
+    }
+  }
+  return true
+}
+
+/**
+ * True only when the saved run is for this Eastern day *and* matches that day's
+ * board. Rejects leftovers from the old UTC day key (same YYYY-MM-DD, wrong board).
+ */
+export function isCurrentDailyResult(
+  result: { date: string; board: string[][] },
+  date = dailyDateKey(),
+): boolean {
+  if (result.date !== date) return false
+  if (!result.board?.length) return false
+  return sameDailyBoard(result.board, generateDailyBoard(date).board)
 }
 
 export interface ScoreBucket {

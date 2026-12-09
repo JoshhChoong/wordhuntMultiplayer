@@ -1,4 +1,7 @@
-import { dailyDateKey } from '../shared/dailyChallenge'
+import {
+  dailyDateKey,
+  isCurrentDailyResult,
+} from '../shared/dailyChallenge'
 
 const RESULT_KEY = 'wordhunt_daily_result'
 const CLIENT_KEY = 'wordhunt_daily_client'
@@ -41,11 +44,27 @@ export function dailyClientId(): string {
   }
 }
 
+export function clearDailyResult() {
+  try {
+    localStorage.removeItem(RESULT_KEY)
+  } catch {
+    /* private mode */
+  }
+}
+
+/**
+ * Today's completed run, if any. Clears stale saves (wrong Eastern day, or an
+ * old UTC-keyed save whose date string collides but board does not match).
+ */
 export function loadDailyResult(
   date = dailyDateKey(),
 ): StoredDailyResult | null {
   const stored = readJson<StoredDailyResult>(RESULT_KEY)
-  if (!stored || stored.date !== date) return null
+  if (!stored) return null
+  if (!isCurrentDailyResult(stored, date)) {
+    clearDailyResult()
+    return null
+  }
   return stored
 }
 

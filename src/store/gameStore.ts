@@ -21,6 +21,7 @@ import {
   DAILY_PLAYER_ID,
   dailyDateKey,
   dailyShareMessage,
+  generateDailyBoard,
   type DailyStatsPayload,
 } from '../shared/dailyChallenge'
 import type { DealtBoard } from '../shared/board'
@@ -45,8 +46,7 @@ import {
   beginDailyCountdown,
   beginDailyPlaying,
   dailyLobbyState,
-  ensureDailyBoard,
-  finishDailyMatch,
+  finishDailyMatchForDate,
   restoreDailyFinishedState,
 } from './dailyPlay'
 
@@ -142,10 +142,25 @@ let connectGeneration = 0
 let connectTimer: ReturnType<typeof setTimeout> | undefined
 let dailyTimer: ReturnType<typeof setTimeout> | undefined
 let dailyDealt: DealtBoard | null = null
+let dailyDealtDate: string | null = null
 
 function clearDailyTimer() {
   clearTimeout(dailyTimer)
   dailyTimer = undefined
+}
+
+/** Today's board only — never reuse a dealt board after Eastern midnight. */
+function takeDailyBoard(date: string): DealtBoard {
+  if (!dailyDealt || dailyDealtDate !== date) {
+    dailyDealt = generateDailyBoard(date)
+    dailyDealtDate = date
+  }
+  return dailyDealt
+}
+
+function clearDailyBoardCache() {
+  dailyDealt = null
+  dailyDealtDate = null
 }
 
 /** Words scored locally this match, so a repeat is caught before the server's state arrives */
@@ -209,7 +224,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   createLobby: () => {
     if (!get().displayName.trim()) return set({ error: NAME_REQUIRED })
     clearDailyTimer()
-    dailyDealt = null
+    clearDailyBoardCache()
     clearRoomFromUrl()
     clearDailyPathFromUrl()
     let code = createRoomCode()
@@ -224,14 +239,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       return set({ error: 'Enter a 4-letter room code' })
     }
     clearDailyTimer()
-    dailyDealt = null
+    clearDailyBoardCache()
     clearDailyPathFromUrl()
     get().connectToRoom(clean, 'join')
   },
 
   connectToRoom: (code, intent = 'join') => {
     clearDailyTimer()
-    dailyDealt = null
+    clearDailyBoardCache()
     closeQuietly(get().socket)
     clearTimeout(connectTimer)
 
@@ -419,7 +434,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   goHome: () => {
     clearDailyTimer()
-    dailyDealt = null
+    clearDailyBoardCache()
     leaveAndClose(get().socket)
     clearRoomFromUrl()
     clearDailyPathFromUrl()
@@ -444,7 +459,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     preloadWordBank()
 
     const date = dailyDateKey()
-    dailyDealt = ensureDailyBoard(date)
+    clearDailyBoardCache()
+    takeDailyBoard(date)
 
     if (hasCompletedDaily(date)) {
       const saved = loadDailyResult(date)
@@ -548,7 +564,7 @@ function endSession(patch: Partial<GameStore>) {
   connectGeneration++
   clearTimeout(connectTimer)
   clearDailyTimer()
-  dailyDealt = null
+  clearDailyBoardCache()
   set({ ...NO_ROOM, ...patch })
 }
 
@@ -570,11 +586,11 @@ function clearDailyPathFromUrl() {
 
 /** Countdown → timed board → finish. Used when starting a fresh daily run. */
 function beginDailyRun(name: string, date: string) {
-  dailyDealt = dailyDealt ?? ensureDailyBoard(date)
+  const dealt = takeDailyBoard(date)
   forgetLocalWords()
 
   const lobby = dailyLobbyState(name)
-  const countdown = beginDailyCountdown(lobby, dailyDealt)
+  const countdown = beginDailyCountdown(lobby, dealt)
   set({
     ...NO_ROOM,
     dailyMode: true,
@@ -591,12 +607,12 @@ function beginDailyRun(name: string, date: string) {
 
   clearDailyTimer()
   dailyTimer = setTimeout(() => {
-    const dealt = dailyDealt
-    if (!dealt || !get().dailyMode) return
-    const playing = beginDailyPlaying(get().state ?? countdown, dealt)
+    if (!get().dailyMode || get().dailyDate !== date) return
+    const board = takeDailyBoard(date)
+    const playing = beginDailyPlaying(get().state ?? countdown, board)
     set({
       state: playing,
-      boardSnapshots: [{ wave: 1, board: copyBoard(dealt.board) }],
+      boardSnapshots: [{ wave: 1, board: copyBoard(board.board) }],
     })
     dailyTimer = setTimeout(() => finishDailyRun(), WAVE_DURATION_MS)
   }, COUNTDOWN_MS)
@@ -640,7 +656,8 @@ async function finishDailyRun() {
   const state = get().state
   if (!state || state.phase !== 'playing') return
 
-  const { state: finished, result } = finishDailyMatch(state)
+  const date = get().dailyDate ?? dailyDateKey()
+  const { state: finished, result } = finishDailyMatchForDate(state, date)
   saveDailyResult(result)
   playVictory()
   set({

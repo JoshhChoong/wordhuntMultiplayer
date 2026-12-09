@@ -137,6 +137,7 @@ export function finishDailyMatch(state: RoomState): {
   return {
     state: next,
     result: {
+      // Caller should pass the Eastern day this board was dealt for
       date: dailyDateKey(),
       score: you?.score ?? 0,
       name: you?.name ?? 'You',
@@ -147,6 +148,18 @@ export function finishDailyMatch(state: RoomState): {
       missedWords,
       finishedAt: Date.now(),
     },
+  }
+}
+
+/** Finish a run and stamp it with an explicit Eastern day key. */
+export function finishDailyMatchForDate(
+  state: RoomState,
+  date: string,
+): ReturnType<typeof finishDailyMatch> {
+  const finished = finishDailyMatch(state)
+  return {
+    state: finished.state,
+    result: { ...finished.result, date },
   }
 }
 
