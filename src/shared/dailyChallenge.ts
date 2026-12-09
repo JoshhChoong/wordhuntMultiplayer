@@ -8,6 +8,11 @@ export const DAILY_PLAYER_ID = 'daily-player'
 export const DAILY_SCORE_BUCKET = 500
 /** Board-of-the-day rolls over at midnight in this zone (EST/EDT). */
 export const DAILY_TIME_ZONE = 'America/New_York'
+/**
+ * Bump when the daily schedule/seed scheme changes. v2 = Eastern midnight +
+ * one-time wipe of UTC-era boards / local completions / stats keys.
+ */
+export const DAILY_EPOCH = 'v2'
 
 /** Eastern calendar day key shared by every client for the board-of-the-day. */
 export function dailyDateKey(now = new Date()): string {
@@ -27,9 +32,14 @@ export function dailyDateKey(now = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
+/** Storage / seed namespace for this daily epoch. */
+export function dailyEpochKey(dateKey: string = dailyDateKey()): string {
+  return `${DAILY_EPOCH}:${dateKey}`
+}
+
 /** Same board worldwide for a given Eastern calendar date. */
 export function generateDailyBoard(dateKey: string = dailyDateKey()): DealtBoard {
-  const rng = mulberry32(hashString(`word-hunters-daily:${dateKey}`))
+  const rng = mulberry32(hashString(`word-hunters-daily:${dailyEpochKey(dateKey)}`))
   return generateValidBoard(undefined, undefined, rng)
 }
 

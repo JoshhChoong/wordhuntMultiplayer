@@ -452,6 +452,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!name) return set({ error: NAME_REQUIRED })
 
     clearDailyTimer()
+    clearDailyBoardCache()
     leaveAndClose(get().socket)
     clearRoomFromUrl()
     setDailyPathInUrl()
@@ -459,7 +460,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     preloadWordBank()
 
     const date = dailyDateKey()
-    clearDailyBoardCache()
+    // Force today's Eastern board (v2 seed) — never reuse an in-memory deal
     takeDailyBoard(date)
 
     if (hasCompletedDaily(date)) {

@@ -18,6 +18,7 @@ import {
 import {
   bucketsFromCounts,
   dailyDateKey,
+  dailyEpochKey,
   rankForScore,
   scoreBucketMin,
 } from '../src/shared/dailyChallenge'
@@ -184,13 +185,19 @@ export class DailyChallenge extends DurableObject<Env> {
   }
 
   private async record(date: string): Promise<DayStatsRecord> {
+    // Epoch-prefixed so v2 Eastern days don't reuse UTC-era totals
+    const key = dailyEpochKey(date)
     return (
-      (await this.ctx.storage.get<DayStatsRecord>(date)) ?? {
+      (await this.ctx.storage.get<DayStatsRecord>(key)) ?? {
         counts: {},
         total: 0,
         submissions: {},
       }
     )
+  }
+
+  private async saveRecord(date: string, record: DayStatsRecord) {
+    await this.ctx.storage.put(dailyEpochKey(date), record)
   }
 
   private payload(date: string, record: DayStatsRecord, score?: number) {
@@ -238,7 +245,7 @@ export class DailyChallenge extends DurableObject<Env> {
       record.counts[bucket] = (record.counts[bucket] ?? 0) + 1
       record.total += 1
       record.submissions[clientId] = score
-      await this.ctx.storage.put(date, record)
+      await this.saveRecord(date, record)
     }
     return dailyJson(this.payload(date, record, score))
   }
