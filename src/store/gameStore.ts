@@ -468,51 +468,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
     }
 
-    set({
-      ...NO_ROOM,
-      dailyMode: true,
-      dailyDate: date,
-      yourId: DAILY_PLAYER_ID,
-      state: dailyLobbyState(name),
-      screen: 'dailyLobby',
-      connected: true,
-      error: null,
-    })
+    // New run: skip the lobby and go straight into countdown
+    beginDailyRun(name, date)
   },
 
   startDailyMatch: () => {
-    if (!get().dailyMode || get().screen !== 'dailyLobby') return
+    if (!get().dailyMode) return
     if (hasCompletedDaily(get().dailyDate ?? dailyDateKey())) {
       return get().openDailyChallenge()
     }
-
     const name = get().displayName.trim() || 'You'
     const date = get().dailyDate ?? dailyDateKey()
-    dailyDealt = dailyDealt ?? ensureDailyBoard(date)
-    forgetLocalWords()
-
-    const lobby = dailyLobbyState(name)
-    const countdown = beginDailyCountdown(lobby, dailyDealt)
-    set({
-      state: countdown,
-      screen: 'match',
-      boardSnapshots: [],
-      scorePops: [],
-      lastWordResult: null,
-      error: null,
-    })
-
-    clearDailyTimer()
-    dailyTimer = setTimeout(() => {
-      const dealt = dailyDealt
-      if (!dealt || !get().dailyMode) return
-      const playing = beginDailyPlaying(get().state ?? countdown, dealt)
-      set({
-        state: playing,
-        boardSnapshots: [{ wave: 1, board: copyBoard(dealt.board) }],
-      })
-      dailyTimer = setTimeout(() => finishDailyRun(), WAVE_DURATION_MS)
-    }, COUNTDOWN_MS)
+    beginDailyRun(name, date)
   },
 
   showDailyHowYouDid: () => {
@@ -591,6 +558,40 @@ function clearDailyPathFromUrl() {
   if (path !== '/daily-challenge') return
   url.pathname = '/'
   window.history.replaceState({}, '', url.pathname + url.search)
+}
+
+/** Countdown → timed board → finish. Used when starting a fresh daily run. */
+function beginDailyRun(name: string, date: string) {
+  dailyDealt = dailyDealt ?? ensureDailyBoard(date)
+  forgetLocalWords()
+
+  const lobby = dailyLobbyState(name)
+  const countdown = beginDailyCountdown(lobby, dailyDealt)
+  set({
+    ...NO_ROOM,
+    dailyMode: true,
+    dailyDate: date,
+    yourId: DAILY_PLAYER_ID,
+    state: countdown,
+    screen: 'match',
+    connected: true,
+    boardSnapshots: [],
+    scorePops: [],
+    lastWordResult: null,
+    error: null,
+  })
+
+  clearDailyTimer()
+  dailyTimer = setTimeout(() => {
+    const dealt = dailyDealt
+    if (!dealt || !get().dailyMode) return
+    const playing = beginDailyPlaying(get().state ?? countdown, dealt)
+    set({
+      state: playing,
+      boardSnapshots: [{ wave: 1, board: copyBoard(dealt.board) }],
+    })
+    dailyTimer = setTimeout(() => finishDailyRun(), WAVE_DURATION_MS)
+  }, COUNTDOWN_MS)
 }
 
 function submitDailyWord(word: string, path: TileCoord[]) {

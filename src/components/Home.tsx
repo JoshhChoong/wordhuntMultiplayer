@@ -136,13 +136,9 @@ export function Home() {
               <button type="submit" className="btn btn-primary">
                 Play Daily Challenge
               </button>
-              <button
-                type="button"
-                onClick={onCreateLobby}
-                className="btn-text min-h-11 self-center"
-              >
-                Or create a lobby instead
-              </button>
+              <p className="text-center text-sm leading-relaxed text-muted">
+                Only one attempt, make it count!
+              </p>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
