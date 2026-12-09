@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { DAILY_PLAYER_ID } from '../shared/dailyChallenge'
 import { RoomHeader } from './RoomHeader'
+import {
+  distinctScoreRanges,
+  MARKER_HIGH,
+  MARKER_MEDIAN,
+  MARKER_YOURS,
+  ScoreHistogram,
+  type ScoreMarker,
+} from './ScoreHistogram'
 
 export function DailyStats() {
   const state = useGameStore((s) => s.state)
@@ -31,8 +39,21 @@ export function DailyStats() {
   const statsForToday =
     dailyStats && dailyDate && dailyStats.date === dailyDate ? dailyStats : null
   const buckets = statsForToday?.buckets ?? []
-  const maxCount = Math.max(1, ...buckets.map((b) => b.count))
-  const yourBucket = buckets.find((b) => score >= b.min && score < b.max)
+  const median = statsForToday?.median ?? null
+  const highScore = statsForToday?.highScore ?? null
+
+  const markers = useMemo(() => {
+    const list: ScoreMarker[] = [{ score, style: MARKER_YOURS }]
+    // Median / highest only when ≥3 distinct score ranges are populated
+    const spreadOk = distinctScoreRanges(buckets) >= 3
+    if (spreadOk && median != null) {
+      list.push({ score: median, style: MARKER_MEDIAN })
+    }
+    if (spreadOk && highScore != null) {
+      list.push({ score: highScore, style: MARKER_HIGH })
+    }
+    return list
+  }, [score, median, highScore, buckets])
 
   const onShare = async () => {
     const ok = await shareDailyResult()
@@ -77,6 +98,14 @@ export function DailyStats() {
         </div>
       </header>
 
+      <button
+        type="button"
+        onClick={() => void onShare()}
+        className={`btn ${copied ? 'btn-ink' : 'btn-primary'}`}
+      >
+        {copied ? 'Copied!' : 'Share your result'}
+      </button>
+
       <section>
         <h2 className="section-head mb-3">Score distribution</h2>
         {dailyStatsLoading && buckets.length === 0 ? (
@@ -86,43 +115,11 @@ export function DailyStats() {
             No scores for today yet. Check back as more hunters finish.
           </p>
         ) : (
-          <ul className="flex flex-col gap-2" aria-label="Score frequency">
-            {buckets.map((bucket) => {
-              const yours = yourBucket?.min === bucket.min
-              const width = `${Math.max(6, (bucket.count / maxCount) * 100)}%`
-              return (
-                <li key={bucket.label} className="flex items-center gap-3">
-                  <span className="w-20 shrink-0 font-mono text-[11px] tabular-nums text-muted">
-                    {bucket.label}
-                  </span>
-                  <div className="min-w-0 flex-1 bg-rule">
-                    <div
-                      className={`flex h-7 items-center justify-end px-2 ${
-                        yours ? 'bg-accent text-paper' : 'bg-ink text-paper'
-                      }`}
-                      style={{ width }}
-                    >
-                      <span className="font-mono text-[11px] font-semibold tabular-nums">
-                        {bucket.count}
-                      </span>
-                    </div>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <div className="border border-rule bg-paper px-2 py-3 sm:px-3">
+            <ScoreHistogram buckets={buckets} markers={markers} />
+          </div>
         )}
       </section>
-
-      <div className="mt-auto flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => void onShare()}
-          className={`btn ${copied ? 'btn-ink' : 'btn-primary'}`}
-        >
-          {copied ? 'Copied!' : 'Share your result'}
-        </button>
-      </div>
     </div>
   )
 }

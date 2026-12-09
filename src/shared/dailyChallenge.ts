@@ -79,6 +79,10 @@ export interface DailyStatsPayload {
   buckets: ScoreBucket[]
   /** 1-based global rank for the requested score, when known */
   rank?: number | null
+  /** Exact median of today's scores, rounded to the nearest ones. Null if < 3 players. */
+  median?: number | null
+  /** Highest score submitted today. Null if nobody has finished. */
+  highScore?: number | null
 }
 
 /** Competition rank: 1 + how many scores beat yours. */
@@ -88,6 +92,29 @@ export function rankForScore(scores: Iterable<number>, score: number): number {
     if (other > score) better += 1
   }
   return better + 1
+}
+
+/** Exact median rounded to the nearest ones place. Null when fewer than 3 scores. */
+export function medianScore(scores: Iterable<number>): number | null {
+  const sorted = [...scores]
+    .map((n) => Math.max(0, Number(n) || 0))
+    .filter((n) => Number.isFinite(n))
+    .sort((a, b) => a - b)
+  if (sorted.length < 3) return null
+  const mid = Math.floor(sorted.length / 2)
+  if (sorted.length % 2 === 1) return Math.round(sorted[mid]!)
+  return Math.round((sorted[mid - 1]! + sorted[mid]!) / 2)
+}
+
+/** Highest score in the set, or null when empty. */
+export function highScoreOf(scores: Iterable<number>): number | null {
+  let max: number | null = null
+  for (const raw of scores) {
+    const n = Math.max(0, Math.round(Number(raw) || 0))
+    if (!Number.isFinite(n)) continue
+    if (max == null || n > max) max = n
+  }
+  return max
 }
 
 /** Fold raw bucket counts (keyed by bucket min) into chart rows. */

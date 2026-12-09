@@ -7,6 +7,8 @@ import {
   generateDailyBoard,
   isCurrentDailyResult,
   isDailyChallengePath,
+  highScoreOf,
+  medianScore,
   rankForScore,
   scoreBucketMin,
 } from './dailyChallenge'
@@ -115,5 +117,18 @@ describe('daily challenge', () => {
     expect(rankForScore([100, 200, 300], 300)).toBe(1)
     expect(rankForScore([100, 200, 300], 50)).toBe(4)
     expect(rankForScore([7500], 7500)).toBe(1)
+  })
+
+  it('computes median only with 3+ scores, rounded to ones', () => {
+    expect(medianScore([100, 200])).toBe(null)
+    expect(medianScore([100, 200, 300])).toBe(200)
+    expect(medianScore([100, 200, 300, 900])).toBe(250)
+    expect(medianScore([11500, 5200, 5200, 1200])).toBe(5200)
+  })
+
+  it('finds the highest score', () => {
+    expect(highScoreOf([])).toBe(null)
+    expect(highScoreOf([100, 900, 400])).toBe(900)
+    expect(highScoreOf([11500, 5200, 1200])).toBe(11500)
   })
 })

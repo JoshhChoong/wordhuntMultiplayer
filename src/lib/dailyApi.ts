@@ -23,6 +23,8 @@ function parseStatsPayload(
     buckets?: ScoreBucket[]
     counts?: Record<string, number>
     rank?: number | null
+    median?: number | null
+    highScore?: number | null
   },
   fallbackDate: string,
 ): DailyStatsPayload {
@@ -34,11 +36,24 @@ function parseStatsPayload(
     data.rank == null || !Number.isFinite(Number(data.rank))
       ? null
       : Math.max(1, Math.floor(Number(data.rank)))
+  const total = Number(data.total) || 0
+  const medianRaw = data.median
+  const median =
+    medianRaw == null || !Number.isFinite(Number(medianRaw)) || total < 3
+      ? null
+      : Math.max(0, Math.round(Number(medianRaw)))
+  const highRaw = data.highScore
+  const highScore =
+    highRaw == null || !Number.isFinite(Number(highRaw)) || total < 1
+      ? null
+      : Math.max(0, Math.round(Number(highRaw)))
   return {
     date: data.date ?? fallbackDate,
-    total: Number(data.total) || 0,
+    total,
     buckets,
     rank,
+    median,
+    highScore,
   }
 }
 
@@ -47,7 +62,8 @@ export async function fetchDailyStats(
   score?: number,
 ): Promise<DailyStatsPayload> {
   const base = partyHttpBase()
-  if (!base) return { date, total: 0, buckets: [], rank: null }
+  if (!base)
+    return { date, total: 0, buckets: [], rank: null, median: null, highScore: null }
 
   const params = new URLSearchParams({ date })
   if (score != null) params.set('score', String(score))
@@ -65,7 +81,8 @@ export async function submitDailyScore(
   date = dailyDateKey(),
 ): Promise<DailyStatsPayload> {
   const base = partyHttpBase()
-  if (!base) return { date, total: 0, buckets: [], rank: null }
+  if (!base)
+    return { date, total: 0, buckets: [], rank: null, median: null, highScore: null }
 
   const res = await fetch(`${base}/daily/score`, {
     method: 'POST',

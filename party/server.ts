@@ -17,6 +17,8 @@ import {
 } from '../src/shared/lobbyDirectory'
 import {
   bucketsFromCounts,
+  highScoreOf,
+  medianScore,
   dailyDateKey,
   dailyStatsStorageKey,
   rankForScore,
@@ -210,6 +212,8 @@ export class DailyChallenge extends DurableObject<Env> {
         score == null || record.total === 0
           ? null
           : rankForScore(scores, score),
+      median: medianScore(scores),
+      highScore: highScoreOf(scores),
     }
   }
 

@@ -33,11 +33,20 @@ export function MatchResults() {
   const playAgain = useGameStore((s) => s.playAgain)
   const returnToLobby = useGameStore((s) => s.returnToLobby)
   const showDailyHowYouDid = useGameStore((s) => s.showDailyHowYouDid)
+  const shareDailyResult = useGameStore((s) => s.shareDailyResult)
   /** "board:player" keys of the leaderboard rows whose words are hidden */
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [previewWord, setPreviewWord] = useState<string | null>(null)
   const [boardIndex, setBoardIndex] = useState(0)
+  const [shareCopied, setShareCopied] = useState(false)
   const swipeStartX = useRef<number | null>(null)
+
+  const onShareDaily = async () => {
+    const ok = await shareDailyResult()
+    if (!ok) return
+    setShareCopied(true)
+    window.setTimeout(() => setShareCopied(false), 1600)
+  }
 
   const boards = useMemo(
     () => (state?.phase === 'finished' ? recapBoards(state, boardSnapshots) : []),
@@ -182,13 +191,22 @@ export function MatchResults() {
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
         {dailyMode ? (
-          <button
-            type="button"
-            onClick={showDailyHowYouDid}
-            className="btn btn-primary"
-          >
-            See how you did
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={showDailyHowYouDid}
+              className="btn btn-primary"
+            >
+              See how you compare to others
+            </button>
+            <button
+              type="button"
+              onClick={() => void onShareDaily()}
+              className={`btn ${shareCopied ? 'btn-ink' : 'btn-outline'}`}
+            >
+              {shareCopied ? 'Copied!' : 'Share your result'}
+            </button>
+          </>
         ) : (
           <>
             <button type="button" onClick={playAgain} className="btn btn-primary">
