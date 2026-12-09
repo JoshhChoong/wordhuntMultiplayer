@@ -44,7 +44,7 @@ export function DailyStats() {
               {score}
             </p>
             <p className="mt-1 font-headline text-lg italic text-ink sm:text-xl">
-              today
+              points
             </p>
           </div>
           <div className="px-2 text-center sm:px-3">
