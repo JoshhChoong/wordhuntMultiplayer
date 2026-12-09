@@ -81,7 +81,7 @@ export function scoreBucketMin(
 /** Share-card length tiers: 3, 4, 5, 6, and 7+ letters. */
 const SHARE_LENGTH_TIERS: Array<{ emoji: string; min: number; max: number }> = [
   { emoji: '🟠', min: 3, max: 3 },
-  { emoji: '🟡', min: 4, max: 4 },
+  { emoji: '⭐', min: 4, max: 4 },
   { emoji: '🍀', min: 5, max: 5 },
   { emoji: '🌲', min: 6, max: 6 },
   { emoji: '🩵', min: 7, max: Infinity },

@@ -67,7 +67,7 @@ describe('daily challenge', () => {
         'Daily Score: 12,450',
         '',
         '🟠 1 word',
-        '🟡 2 words',
+        '⭐ 2 words',
         '🍀 5 words',
         '🌲 8 words',
         '🩵 14 words',
