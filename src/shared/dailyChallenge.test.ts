@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bucketsFromCounts,
   countWordsByShareTier,
+  dailyDateKey,
   dailyShareMessage,
   generateDailyBoard,
   isDailyChallengePath,
@@ -10,6 +11,15 @@ import {
 } from './dailyChallenge'
 
 describe('daily challenge', () => {
+  it('rolls the day key at Eastern midnight (EST and EDT)', () => {
+    // EST (UTC-5): 04:59Z is still the previous evening in New York
+    expect(dailyDateKey(new Date('2026-12-09T04:59:00.000Z'))).toBe('2026-12-08')
+    expect(dailyDateKey(new Date('2026-12-09T05:00:00.000Z'))).toBe('2026-12-09')
+    // EDT (UTC-4)
+    expect(dailyDateKey(new Date('2026-07-09T03:59:00.000Z'))).toBe('2026-07-08')
+    expect(dailyDateKey(new Date('2026-07-09T04:00:00.000Z'))).toBe('2026-07-09')
+  })
+
   it('deals the same board for the same date', () => {
     const a = generateDailyBoard('2026-03-08')
     const b = generateDailyBoard('2026-03-08')

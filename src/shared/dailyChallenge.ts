@@ -6,13 +6,21 @@ export const DAILY_SHARE_HOST = 'wordhunters.online'
 export const DAILY_PATH = '/daily-challenge'
 export const DAILY_PLAYER_ID = 'daily-player'
 export const DAILY_SCORE_BUCKET = 500
+/** Board-of-the-day rolls over at midnight in this zone (EST/EDT). */
+export const DAILY_TIME_ZONE = 'America/New_York'
 
-/** UTC calendar day key shared by every client for the board-of-the-day. */
+/** Eastern calendar day key shared by every client for the board-of-the-day. */
 export function dailyDateKey(now = new Date()): string {
-  return now.toISOString().slice(0, 10)
+  // en-CA yields YYYY-MM-DD; timeZone applies Eastern midnight rollover.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: DAILY_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
 }
 
-/** Same board worldwide for a given UTC date. */
+/** Same board worldwide for a given Eastern calendar date. */
 export function generateDailyBoard(dateKey: string = dailyDateKey()): DealtBoard {
   const rng = mulberry32(hashString(`word-hunters-daily:${dateKey}`))
   return generateValidBoard(undefined, undefined, rng)
