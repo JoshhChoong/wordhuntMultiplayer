@@ -634,11 +634,11 @@ export function ScoreHistogram({
         />
 
         <text
-          x={padLeft - 10}
+          x={padLeft - 20}
           y={padTop + plotH / 2}
           textAnchor="middle"
           fill="#6b7280"
-          transform={`rotate(-90 ${padLeft - 10} ${padTop + plotH / 2})`}
+          transform={`rotate(-90 ${padLeft - 20} ${padTop + plotH / 2})`}
           style={{ fontSize: 10, fontFamily: 'var(--font-mono)' }}
         >
           # of users
