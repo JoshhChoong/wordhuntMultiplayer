@@ -94,6 +94,14 @@ interface GameStore {
   dailyDate: string | null
   dailyStats: DailyStatsPayload | null
   dailyStatsLoading: boolean
+  /** True when the visitor arrived with no saved name (first time playing) */
+  needsHowToPlay: boolean
+  howToPlayOpen: boolean
+  /** True when How to Play paused a fresh daily run until the user clicks Start */
+  pendingDailyStart: boolean
+
+  openHowToPlay: () => void
+  dismissHowToPlay: () => void
 
   createLobby: () => void
   joinLobby: (code: string) => void
@@ -135,6 +143,8 @@ const NO_ROOM = {
   dailyDate: null,
   dailyStats: null,
   dailyStatsLoading: false,
+  howToPlayOpen: false,
+  pendingDailyStart: false,
 } satisfies Partial<GameStore>
 
 /** Goes up with every connection attempt and every exit, so events from an old socket are ignored */
@@ -216,10 +226,30 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   ...NO_ROOM,
+  needsHowToPlay: !loadName().trim(),
   error: null,
   partyHost: null,
   clockOffsetMs: 0,
   joinIntent: 'create',
+
+  openHowToPlay: () => {
+    if (!get().needsHowToPlay) return
+    set({ howToPlayOpen: true })
+  },
+
+  dismissHowToPlay: () => {
+    const shouldStartDaily = get().pendingDailyStart
+    const date = get().dailyDate ?? dailyDateKey()
+    const name = get().displayName.trim() || 'You'
+    set({
+      howToPlayOpen: false,
+      needsHowToPlay: false,
+      pendingDailyStart: false,
+    })
+    if (shouldStartDaily) {
+      beginDailyRun(name, date)
+    }
+  },
 
   createLobby: () => {
     if (!get().displayName.trim()) return set({ error: NAME_REQUIRED })
@@ -331,6 +361,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       partyHost: host,
       joinIntent: intent,
       error: null,
+      howToPlayOpen: get().needsHowToPlay,
     })
   },
 
@@ -483,6 +514,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
         void get().refreshDailyStats()
         return
       }
+    }
+
+    // First-time visitor: show How to Play before starting the countdown timer
+    if (get().needsHowToPlay) {
+      set({
+        dailyMode: true,
+        dailyDate: date,
+        howToPlayOpen: true,
+        pendingDailyStart: true,
+        error: null,
+      })
+      return
     }
 
     // New run: skip the lobby and go straight into countdown

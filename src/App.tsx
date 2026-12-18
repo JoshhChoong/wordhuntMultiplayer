@@ -3,10 +3,12 @@ import { Analytics } from '@vercel/analytics/react'
 import { DailyLobby } from './components/DailyLobby'
 import { DailyStats } from './components/DailyStats'
 import { Home } from './components/Home'
+import { HowToPlayModal } from './components/HowToPlayModal'
 import { Lobby } from './components/Lobby'
 import { Board } from './components/Board'
 import { EliminationHud } from './components/EliminationHud'
 import { MatchResults } from './components/MatchResults'
+import { roomFromUrl } from './lib/roomUrl'
 import { isDailyChallengePath } from './shared/dailyChallenge'
 import { useGameStore } from './store/gameStore'
 
@@ -47,6 +49,15 @@ function MatchView() {
 export default function App() {
   const screen = useGameStore((s) => s.screen)
   const openDailyChallenge = useGameStore((s) => s.openDailyChallenge)
+  const howToPlayOpen = useGameStore((s) => s.howToPlayOpen)
+  const openHowToPlay = useGameStore((s) => s.openHowToPlay)
+  const dismissHowToPlay = useGameStore((s) => s.dismissHowToPlay)
+
+  // First-time visitor opening a shared lobby invite link: show How to Play right away.
+  useEffect(() => {
+    if (!roomFromUrl()) return
+    openHowToPlay()
+  }, [openHowToPlay])
 
   // Shared links: if a name is already cached, skip Home and open daily.
   // Otherwise Home prompts for a name and continues on submit (don't open mid-typing).
@@ -71,6 +82,7 @@ export default function App() {
       ) : (
         <MatchView />
       )}
+      {howToPlayOpen && <HowToPlayModal onStart={dismissHowToPlay} />}
       <Analytics />
     </>
   )

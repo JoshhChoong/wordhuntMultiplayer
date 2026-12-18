@@ -14,6 +14,7 @@ export function Home() {
   const openDailyChallenge = useGameStore((s) => s.openDailyChallenge)
   const error = useGameStore((s) => s.error)
   const clearError = useGameStore((s) => s.clearError)
+  const howToPlayOpen = useGameStore((s) => s.howToPlayOpen)
 
   const inviteCode = roomFromUrl()
   const dailyLink = isDailyChallengePath(window.location.pathname)
@@ -26,10 +27,10 @@ export function Home() {
   // Invite / daily links: focus the name field — never auto-continue as "Player"
   useEffect(() => {
     if (inviteCode) setDigits(inviteCode.split(''))
-    if (!inviteCode && !dailyLink) return
+    if ((!inviteCode && !dailyLink) || howToPlayOpen) return
     const id = window.setTimeout(() => nameRef.current?.focus(), 50)
     return () => clearTimeout(id)
-  }, [inviteCode, dailyLink])
+  }, [inviteCode, dailyLink, howToPlayOpen])
 
   const hasName = displayName.trim().length > 0
   const typedCode = digits.every(Boolean) ? digits.join('') : null
