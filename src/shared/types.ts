@@ -144,6 +144,8 @@ export const WAVE_DURATION_MS = 60_000
 export const DAILY_WAVE_DURATION_MS = 90_000
 export const COUNTDOWN_MS = 3_000
 export const MIN_BOARD_WORDS = 40
-/** Every board holds at least this many words of exactly seven letters */
-export const MIN_SEVEN_LETTER_WORDS = 2
+/** Every board holds at least this many dark green (6-letter) words */
+export const MIN_SIX_LETTER_WORDS = 5
+/** Every board holds at least this many cyan (7+-letter) words */
+export const MIN_SEVEN_LETTER_WORDS = 3
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ' // excludes I, O, L

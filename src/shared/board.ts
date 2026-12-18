@@ -3,6 +3,7 @@ import { solveBoard } from './solver'
 import {
   MIN_BOARD_WORDS,
   MIN_SEVEN_LETTER_WORDS,
+  MIN_SIX_LETTER_WORDS,
   type TileCoord,
 } from './types'
 
@@ -172,11 +173,9 @@ export function dealBoard(
 }
 
 /**
- * Deal until a board has at least `minWords` words, MIN_SEVEN_LETTER_WORDS of
- * them exactly seven letters long, else settle for the closest attempt.
- *
- * About 4 deals in 10 qualify, so this takes under a millisecond on average and
- * running out of attempts is not a practical concern.
+ * Deal until a board has at least `minWords` words, MIN_SIX_LETTER_WORDS
+ * six-letter (dark green) words, and MIN_SEVEN_LETTER_WORDS 7+-letter (cyan)
+ * words, else settle for the closest attempt.
  *
  * Pass `rng` for a deterministic board (daily challenge).
  */
@@ -190,24 +189,37 @@ export function generateValidBoard(
   const withS = rng() < BOARD_S_PROBABILITY
 
   let best: DealtBoard | null = null
-  let bestSevens = 0
+  let bestCyans = 0
+  let bestSixes = 0
   for (let i = 0; i < maxAttempts; i++) {
     const board = dealBoard(withS, rng)
     const words = solveBoard(board)
-    // Capped, so the fallback ranks on word count once there are enough sevens
-    const sevens = Math.min(
-      words.filter((w) => w.length === 7).length,
+    // Capped, so the fallback ranks on the next constraint once a minimum is met
+    const cyans = Math.min(
+      words.filter((w) => w.length >= 7).length,
       MIN_SEVEN_LETTER_WORDS,
+    )
+    const sixes = Math.min(
+      words.filter((w) => w.length === 6).length,
+      MIN_SIX_LETTER_WORDS,
     )
     if (
       !best ||
-      sevens > bestSevens ||
-      (sevens === bestSevens && words.length > best.words.length)
+      cyans > bestCyans ||
+      (cyans === bestCyans && sixes > bestSixes) ||
+      (cyans === bestCyans &&
+        sixes === bestSixes &&
+        words.length > best.words.length)
     ) {
       best = { board, words }
-      bestSevens = sevens
+      bestCyans = cyans
+      bestSixes = sixes
     }
-    if (sevens >= MIN_SEVEN_LETTER_WORDS && words.length >= minWords) {
+    if (
+      cyans >= MIN_SEVEN_LETTER_WORDS &&
+      sixes >= MIN_SIX_LETTER_WORDS &&
+      words.length >= minWords
+    ) {
       return { board, words }
     }
   }

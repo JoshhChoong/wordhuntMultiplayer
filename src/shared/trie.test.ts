@@ -13,6 +13,7 @@ import { Trie } from './trie'
 import {
   MIN_BOARD_WORDS,
   MIN_SEVEN_LETTER_WORDS,
+  MIN_SIX_LETTER_WORDS,
   ROOM_CODE_ALPHABET,
 } from './types'
 
@@ -197,14 +198,19 @@ describe('board friendliness', () => {
     }
   })
 
-  it('generateValidBoard deals at least two seven-letter words', () => {
+  it('generateValidBoard deals at least three cyan (7+) and five dark green (6) words', () => {
     for (let i = 0; i < 200; i++) {
       const { board, words } = generateValidBoard()
-      const sevens = words.filter((w) => w.length === 7)
-      expect(sevens.length).toBeGreaterThanOrEqual(MIN_SEVEN_LETTER_WORDS)
+      const cyans = words.filter((w) => w.length >= 7)
+      const sixes = words.filter((w) => w.length === 6)
+      expect(cyans.length).toBeGreaterThanOrEqual(MIN_SEVEN_LETTER_WORDS)
+      expect(sixes.length).toBeGreaterThanOrEqual(MIN_SIX_LETTER_WORDS)
       expect(words.length).toBeGreaterThanOrEqual(MIN_BOARD_WORDS)
       expect(words).toEqual(solveBoard(board))
-      for (const word of sevens) {
+      for (const word of cyans) {
+        expect(findWordPath(board, word), word).not.toBeNull()
+      }
+      for (const word of sixes) {
         expect(findWordPath(board, word), word).not.toBeNull()
       }
     }
