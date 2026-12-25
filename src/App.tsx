@@ -14,9 +14,10 @@ import { useGameStore } from './store/gameStore'
 
 function MatchView() {
   const phase = useGameStore((s) => s.state?.phase)
+  const dailyMode = useGameStore((s) => s.dailyMode)
 
   if (phase === 'finished') {
-    return <MatchResults />
+    return dailyMode ? <DailyStats /> : <MatchResults />
   }
 
   return (

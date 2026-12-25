@@ -16,6 +16,8 @@ import {
   type LobbyInfo,
 } from '../src/shared/lobbyDirectory'
 import {
+  averageScore,
+  betterThanPercent,
   bucketsFromCounts,
   highScoreOf,
   medianScore,
@@ -23,6 +25,7 @@ import {
   dailyStatsStorageKey,
   rankForScore,
   scoreBucketMin,
+  topLeaderboardEntries,
 } from '../src/shared/dailyChallenge'
 import { MatchEngine } from '../src/shared/matchEngine'
 import { ROOM_CODE_LENGTH, normalizeRoomCode } from '../src/shared/roomCode'
@@ -89,6 +92,8 @@ interface DayStatsRecord {
   total: number
   /** clientId → score already recorded for this day */
   submissions: Record<string, number>
+  /** clientId → display name for Hall of Fame */
+  names?: Record<string, string>
 }
 
 /** For sockets that may already be gone: a failed send or close is not an error. */
@@ -206,10 +211,13 @@ export class DailyChallenge extends DurableObject<Env> {
     record: DayStatsRecord,
     score?: number,
     clientId?: string,
+    playerName?: string,
   ) {
     const submissions = { ...record.submissions }
+    const names = { ...(record.names ?? {}) }
     const counts = { ...record.counts }
     let total = record.total
+    let viewerId = clientId
 
     // If this client finished but isn't in storage yet (race / failed POST),
     // fold their score into the response so rank + frequency chart match.
@@ -219,28 +227,44 @@ export class DailyChallenge extends DurableObject<Env> {
       submissions[clientId] == null
     ) {
       submissions[clientId] = score
+      if (playerName) names[clientId] = playerName
       const bucket = String(scoreBucketMin(score))
       counts[bucket] = (counts[bucket] ?? 0) + 1
       total += 1
     } else if (score != null) {
+      if (clientId && playerName && !names[clientId]) {
+        names[clientId] = playerName
+      }
       const scores = Object.values(submissions)
       if (scores.length === 0 || rankForScore(scores, score) > total) {
         const bucket = String(scoreBucketMin(score))
         counts[bucket] = (counts[bucket] ?? 0) + 1
         total += 1
-        submissions[`__pending:${score}`] = score
+        const pendingId = `__pending:${score}`
+        submissions[pendingId] = score
+        if (playerName) names[pendingId] = playerName
+        viewerId = pendingId
       }
     }
 
     const scores = Object.values(submissions)
+    const leaderboardEntries = Object.entries(submissions).map(([id, s]) => ({
+      id,
+      name: names[id] ?? 'Anonymous',
+      score: s,
+    }))
     return {
       date,
       total,
       counts,
       buckets: bucketsFromCounts(counts),
       rank: score == null || total === 0 ? null : rankForScore(scores, score),
+      average: averageScore(scores),
       median: medianScore(scores),
       highScore: highScoreOf(scores),
+      betterThanPercent:
+        score == null || total === 0 ? null : betterThanPercent(scores, score),
+      leaderboard: topLeaderboardEntries(leaderboardEntries, viewerId, 5),
     }
   }
 
@@ -253,14 +277,21 @@ export class DailyChallenge extends DurableObject<Env> {
         ? undefined
         : Math.max(0, Math.floor(Number(scoreParam) || 0))
     const clientId = String(url.searchParams.get('clientId') ?? '').slice(0, 80)
+    const name = String(url.searchParams.get('name') ?? '').trim().slice(0, 24)
     const record = await this.record(date)
     return dailyJson(
-      this.payload(date, record, score, clientId || undefined),
+      this.payload(
+        date,
+        record,
+        score,
+        clientId || undefined,
+        name || undefined,
+      ),
     )
   }
 
   private async submit(request: Request): Promise<Response> {
-    let body: { date?: string; score?: number; clientId?: string }
+    let body: { date?: string; score?: number; clientId?: string; name?: string }
     try {
       body = (await request.json()) as typeof body
     } catch {
@@ -270,17 +301,31 @@ export class DailyChallenge extends DurableObject<Env> {
     const date = normalizeDailyDate(body.date)
     const score = Math.max(0, Math.floor(Number(body.score) || 0))
     const clientId = String(body.clientId ?? '').slice(0, 80)
+    const name = String(body.name ?? '').trim().slice(0, 24)
     if (!clientId) return dailyJson({ error: 'clientId required' }, 400)
 
     const record = await this.record(date)
+    let dirty = false
     if (record.submissions[clientId] == null) {
       const bucket = String(scoreBucketMin(score))
       record.counts[bucket] = (record.counts[bucket] ?? 0) + 1
       record.total += 1
       record.submissions[clientId] = score
+      dirty = true
+    }
+    if (name) {
+      record.names = record.names ?? {}
+      if (record.names[clientId] !== name) {
+        record.names[clientId] = name
+        dirty = true
+      }
+    }
+    if (dirty) {
       await this.saveRecord(date, record)
     }
-    return dailyJson(this.payload(date, record, score))
+    return dailyJson(
+      this.payload(date, record, score, clientId, name || undefined),
+    )
   }
 }
 

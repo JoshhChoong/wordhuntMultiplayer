@@ -553,17 +553,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
     // tab was left open past midnight with yesterday's dailyDate still set.
     const date = dailyDateKey()
     const saved = loadDailyResult(date)
-    const score =
-      (get().dailyDate === date
-        ? get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)?.score
-        : undefined) ?? saved?.score
-    set({
+    const you =
+      get().dailyDate === date
+        ? get().state?.players.find((p) => p.id === DAILY_PLAYER_ID)
+        : undefined
+    const score = you?.score ?? saved?.score
+    const name = you?.name ?? saved?.name ?? (get().displayName.trim() || undefined)
+    set((prev) => ({
       dailyDate: date,
       dailyStatsLoading: true,
-      dailyStats: null,
-    })
+      dailyStats: prev.dailyStats?.date === date ? prev.dailyStats : null,
+    }))
     try {
-      const stats = await fetchDailyStats(date, score)
+      const stats = await fetchDailyStats(date, score, name)
       if (dailyDateKey() !== date) return
       set({ dailyStats: stats, dailyStatsLoading: false })
     } catch {
@@ -712,12 +714,12 @@ async function finishDailyRun() {
   })
 
   try {
-    const stats = await submitDailyScore(result.score, result.date)
+    const stats = await submitDailyScore(result.score, result.date, result.name)
     if (get().dailyMode && get().dailyDate === result.date) {
-      set({ dailyStats: stats })
+      set({ dailyStats: stats, dailyStatsLoading: false })
     }
   } catch {
-    /* chart can still load later from Show how you did */
+    /* chart can still load later from DailyStats */
   }
 }
 

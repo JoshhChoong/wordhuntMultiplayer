@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  averageScore,
+  betterThanPercent,
   bucketsFromCounts,
   countWordsByShareTier,
   dailyDateKey,
   dailyShareMessage,
+  formatOrdinal,
   generateDailyBoard,
   isCurrentDailyResult,
   isDailyChallengePath,
@@ -12,6 +15,7 @@ import {
   medianScore,
   rankForScore,
   scoreBucketMin,
+  topLeaderboardEntries,
 } from './dailyChallenge'
 
 describe('daily challenge', () => {
@@ -133,7 +137,57 @@ describe('daily challenge', () => {
     expect(highScoreOf([11500, 5200, 1200])).toBe(11500)
   })
 
-  it('merges a missing local score into stats so rank and chart match', () => {
+  it('computes average score rounded to ones', () => {
+    expect(averageScore([])).toBe(null)
+    expect(averageScore([500])).toBe(500)
+    expect(averageScore([100, 200, 300])).toBe(200)
+    expect(averageScore([100, 200, 301])).toBe(200)
+    expect(averageScore([100, 200, 302])).toBe(201)
+  })
+
+  it('computes better-than percentage against other players', () => {
+    expect(betterThanPercent([], 500)).toBe(null)
+    expect(betterThanPercent([500], 500)).toBe(null)
+    expect(betterThanPercent([500, 300], 500)).toBe(100)
+    expect(betterThanPercent([500, 300], 300)).toBe(0)
+    expect(betterThanPercent([100, 200, 300, 400, 500], 400)).toBe(75)
+  })
+
+  it('formats ordinals including teens', () => {
+    expect(formatOrdinal(1)).toBe('1st')
+    expect(formatOrdinal(2)).toBe('2nd')
+    expect(formatOrdinal(3)).toBe('3rd')
+    expect(formatOrdinal(4)).toBe('4th')
+    expect(formatOrdinal(11)).toBe('11th')
+    expect(formatOrdinal(12)).toBe('12th')
+    expect(formatOrdinal(13)).toBe('13th')
+    expect(formatOrdinal(21)).toBe('21st')
+    expect(formatOrdinal(8537)).toBe('8537th')
+  })
+
+  it('builds top 5 Hall of Fame leaderboard entries sorted by score', () => {
+    const entries = topLeaderboardEntries(
+      [
+        { id: 'a', name: 'Alice', score: 1200 },
+        { id: 'b', name: 'Bob', score: 5400 },
+        { id: 'c', name: 'Cara', score: 3200 },
+        { id: 'd', name: 'Dan', score: 5400 },
+        { id: 'e', name: 'Eve', score: 4100 },
+        { id: 'f', name: 'Frank', score: 2500 },
+      ],
+      'd',
+      5,
+    )
+    expect(entries).toEqual([
+      { rank: 1, name: 'Dan', score: 5400, isYou: true },
+      { rank: 1, name: 'Bob', score: 5400 },
+      { rank: 3, name: 'Eve', score: 4100 },
+      { rank: 4, name: 'Cara', score: 3200 },
+      { rank: 5, name: 'Frank', score: 2500 },
+    ])
+  })
+
+  it('merges a missing local score into stats so rank, average, and leaderboard match', () => {
     const stats = ensurePlayerInDailyStats(
       {
         date: '2026-12-09',
@@ -148,11 +202,20 @@ describe('daily challenge', () => {
         ],
         median: 9300,
         highScore: 10400,
+        leaderboard: [
+          { rank: 1, name: 'Ace', score: 10400 },
+          { rank: 2, name: 'Bea', score: 9300 },
+          { rank: 3, name: 'Cal', score: 8200 },
+        ],
       },
       500,
+      'You',
     )
     expect(stats.total).toBe(4)
     expect(stats.rank).toBeLessThanOrEqual(stats.total)
+    expect(stats.average).toBe(6875)
+    expect(stats.betterThanPercent).toBe(0)
+    expect(stats.leaderboard?.some((e) => e.isYou && e.score === 500)).toBe(true)
     const yours = stats.buckets.find((b) => 500 >= b.min && 500 < b.max)
     expect(yours?.count).toBe(1)
   })

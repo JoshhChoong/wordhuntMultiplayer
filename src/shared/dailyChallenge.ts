@@ -73,18 +73,46 @@ export interface ScoreBucket {
   count: number
 }
 
+export interface DailyLeaderboardEntry {
+  rank: number
+  name: string
+  score: number
+  isYou?: boolean
+}
+
 export interface DailyStatsPayload {
   date: string
   total: number
   buckets: ScoreBucket[]
   /** 1-based global rank for the requested score, when known */
   rank?: number | null
+  /** Mean of today's scores, rounded to the nearest ones. Null if empty. */
+  average?: number | null
   /** Exact median of today's scores, rounded to the nearest ones. Null if < 3 players. */
   median?: number | null
-  /** @deprecated Prefer `median`. Still accepted when reading older worker payloads. */
-  average?: number | null
   /** Highest score submitted today. Null if nobody has finished. */
   highScore?: number | null
+  /** Percentage of other players with a strictly lower score (0-100). Null if <= 1 player. */
+  betterThanPercent?: number | null
+  /** Top 5 players for today's Hall of Fame. */
+  leaderboard?: DailyLeaderboardEntry[]
+}
+
+/** Format a 1-based rank as an English ordinal (1st, 2nd, 3rd, 11th, ...). */
+export function formatOrdinal(rank: number): string {
+  const n = Math.max(1, Math.floor(rank))
+  const mod100 = n % 100
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`
+  switch (n % 10) {
+    case 1:
+      return `${n}st`
+    case 2:
+      return `${n}nd`
+    case 3:
+      return `${n}rd`
+    default:
+      return `${n}th`
+  }
 }
 
 /** Competition rank: 1 + how many scores beat yours. */
@@ -94,6 +122,66 @@ export function rankForScore(scores: Iterable<number>, score: number): number {
     if (other > score) better += 1
   }
   return better + 1
+}
+
+/** Arithmetic mean rounded to the nearest integer. Null when empty. */
+export function averageScore(scores: Iterable<number>): number | null {
+  let sum = 0
+  let count = 0
+  for (const raw of scores) {
+    const n = Math.max(0, Number(raw) || 0)
+    if (!Number.isFinite(n)) continue
+    sum += n
+    count += 1
+  }
+  if (count === 0) return null
+  return Math.round(sum / count)
+}
+
+/** Percentage of other players whose score is strictly below `score`. Null if <= 1 total player. */
+export function betterThanPercent(
+  scores: Iterable<number>,
+  score: number,
+): number | null {
+  let total = 0
+  let lower = 0
+  for (const raw of scores) {
+    const n = Math.max(0, Number(raw) || 0)
+    if (!Number.isFinite(n)) continue
+    total += 1
+    if (n < score) lower += 1
+  }
+  if (total <= 1) return null
+  return Math.min(100, Math.max(0, Math.round((lower / (total - 1)) * 100)))
+}
+
+/** Top N players sorted by actual score descending for the Hall of Fame. */
+export function topLeaderboardEntries(
+  entries: Iterable<{ id: string; name?: string | null; score: number }>,
+  viewerId?: string,
+  limit = 5,
+): DailyLeaderboardEntry[] {
+  const normalized = [...entries]
+    .map((e) => ({
+      id: e.id,
+      name: String(e.name ?? '').trim() || 'Anonymous',
+      score: Math.max(0, Math.floor(Number(e.score) || 0)),
+    }))
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score
+      const aYou = viewerId && a.id === viewerId ? 0 : 1
+      const bYou = viewerId && b.id === viewerId ? 0 : 1
+      if (aYou !== bYou) return aYou - bYou
+      return a.name.localeCompare(b.name)
+    })
+
+  const allScores = normalized.map((e) => e.score)
+  return normalized.slice(0, limit).map((e) => ({
+    rank: rankForScore(allScores, e.score),
+    name: e.name,
+    score: e.score,
+    ...(viewerId && e.id === viewerId ? { isYou: true } : {}),
+  }))
 }
 
 /** Exact median rounded to the nearest ones place. Null when fewer than 3 scores. */
@@ -127,8 +215,10 @@ export function highScoreOf(scores: Iterable<number>): number | null {
 export function ensurePlayerInDailyStats(
   stats: DailyStatsPayload,
   score: number,
+  playerName?: string,
 ): DailyStatsPayload {
   const safeScore = Math.max(0, Math.floor(Number(score) || 0))
+  const cleanName = String(playerName ?? '').trim() || 'You'
   const bucket = stats.buckets.find(
     (b) => safeScore >= b.min && safeScore < b.max,
   )
@@ -156,13 +246,33 @@ export function ensurePlayerInDailyStats(
   })
   const total = scoresForMath.length
 
+  const existingBoard = stats.leaderboard ?? []
+  const alreadyOnBoard = existingBoard.some((e) => e.isYou)
+  const mergedEntries = alreadyOnBoard
+    ? existingBoard.map((e, i) => ({
+        id: e.isYou ? '__you' : `p-${i}`,
+        name: e.name,
+        score: e.score,
+      }))
+    : [
+        ...existingBoard.map((e, i) => ({
+          id: `p-${i}`,
+          name: e.name,
+          score: e.score,
+        })),
+        { id: '__you', name: cleanName, score: safeScore },
+      ]
+
   return {
     ...stats,
     total,
     buckets: bucketsFromCounts(counts),
     rank: Math.min(rankForScore(scoresForMath, safeScore), total),
+    average: averageScore(scoresForMath),
     median: medianScore(scoresForMath),
     highScore: highScoreOf(scoresForMath),
+    betterThanPercent: betterThanPercent(scoresForMath, safeScore),
+    leaderboard: topLeaderboardEntries(mergedEntries, '__you', 5),
   }
 }
 

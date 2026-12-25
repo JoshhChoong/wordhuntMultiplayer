@@ -6,90 +6,6 @@ const GRID = 8
 const REGION = 1000
 const STROKE = 2
 
-/** Dark navy fill for the standalone highest-score column. */
-export const HIST_NAVY = 'rgb(38 72 118)'
-
-/** Shared dark ink for median + highest outlines, stripes, and captions. */
-export const MARKER_DARK = '#1a1d21'
-
-/** Visual recipe for a highlighted score marker on the histogram. */
-export type MarkerStyle = {
-  /** Stable id used for pattern defs and React keys */
-  id: string
-  /** X-axis caption (e.g. "your score") */
-  label: string
-  /** Outline / tick color */
-  outline: string
-  /** Diagonal stripe color */
-  stripe: string
-  /**
-   * Solid fill under the stripes. When set, the marker is drawn full-height
-   * with this fill. When omitted, stripes overlay the frequency bar only.
-   */
-  fill?: string
-  /** Draw a full-plot-height column (default true when `fill` is set) */
-  fullHeight?: boolean
-  /** Show the numeric score under the label (default false) */
-  showValue?: boolean
-  /** Axis caption color; defaults to `outline` when omitted */
-  labelColor?: string
-  /**
-   * When the score’s range has count 0, place the outline on the nearest
-   * occupied range instead (label still shows the exact score).
-   */
-  snapToNearestOccupied?: boolean
-}
-
-/** One score callout placed on the chart. */
-export type ScoreMarker = {
-  score: number
-  style: MarkerStyle
-}
-
-/** Default presets — override via the `markers` prop. */
-export const MARKER_YOURS: MarkerStyle = {
-  id: 'yours',
-  label: 'your score',
-  outline: 'var(--color-accent)',
-  stripe: 'var(--color-accent)',
-  fullHeight: false,
-  /** Exact score is always shown under this label */
-  showValue: true,
-}
-
-export const MARKER_MEDIAN: MarkerStyle = {
-  id: 'median',
-  label: 'median score',
-  outline: MARKER_DARK,
-  stripe: MARKER_DARK,
-  fill: undefined,
-  fullHeight: true,
-  showValue: true,
-  /** If the median lands in an empty range, snap the outline to a nearby bar */
-  snapToNearestOccupied: true,
-}
-
-export const MARKER_HIGH: MarkerStyle = {
-  id: 'high',
-  label: 'highest score',
-  outline: MARKER_DARK,
-  stripe: MARKER_DARK,
-  fill: HIST_NAVY,
-  fullHeight: true,
-  showValue: true,
-  labelColor: MARKER_DARK,
-}
-
-/** How many distinct 1000-point ranges have at least one score. */
-export function distinctScoreRanges(buckets: ScoreBucket[]): number {
-  const regions = new Set<number>()
-  for (const b of buckets) {
-    if (b.count <= 0) continue
-    regions.add(regionMin(b.min))
-  }
-  return regions.size
-}
-
 /** Round a count up to a clean even axis maximum. */
 function niceYMax(raw: number): number {
   const n = Math.max(1, raw)
@@ -120,40 +36,6 @@ function barFill(index: number, total: number): string {
   return `rgb(${r} ${g} ${b})`
 }
 
-function labelAnchor(
-  centerX: number,
-  plotLeft: number,
-  plotRight: number,
-): { x: number; anchor: 'start' | 'middle' | 'end' } {
-  const edge = 40
-  if (centerX - plotLeft < edge) return { x: plotLeft, anchor: 'start' }
-  if (plotRight - centerX < edge) return { x: plotRight, anchor: 'end' }
-  return { x: centerX, anchor: 'middle' }
-}
-
-function stripePattern(id: string, color: string) {
-  return (
-    <pattern
-      id={id}
-      width={6}
-      height={6}
-      patternUnits="userSpaceOnUse"
-      patternTransform="rotate(45)"
-    >
-      <rect width={6} height={6} fill="transparent" />
-      <line
-        x1={0}
-        y1={0}
-        x2={0}
-        y2={6}
-        stroke={color}
-        strokeWidth={2.5}
-        strokeOpacity={0.9}
-      />
-    </pattern>
-  )
-}
-
 function regionMin(score: number): number {
   return Math.floor(Math.max(0, score) / REGION) * REGION
 }
@@ -181,6 +63,18 @@ function columnsFromBuckets(buckets: ScoreBucket[]): ScoreBucket[] {
 
 function snapDown(n: number): number {
   return Math.floor(n / GRID) * GRID
+}
+
+/** Clamp text x-position so "YOU" stays inside the plot bounds. */
+function clampTextX(
+  centerX: number,
+  plotLeft: number,
+  plotRight: number,
+): { x: number; anchor: 'start' | 'middle' | 'end' } {
+  const edge = 16
+  if (centerX - plotLeft < edge) return { x: plotLeft, anchor: 'start' }
+  if (plotRight - centerX < edge) return { x: plotRight, anchor: 'end' }
+  return { x: centerX, anchor: 'middle' }
 }
 
 /** Stroke drawn inside the box so outer edge stays on whole grid cells. */
@@ -213,200 +107,16 @@ function strokedBar({
   )
 }
 
-/**
- * When several markers share a column, pick one visual treatment.
- * Outline + stripes are always fitted to the frequency bar height (not the plot).
- *
- * Overlap: your score in the same range as median and/or highest →
- * orange outline + black striped interior.
- *
- * Standalone highest keeps navy fill + dark hatch; median stays dark hatch only.
- */
-function resolveColumnStyle(markers: ScoreMarker[]): {
-  outline: string
-  stripeId: string
-  /** Pattern or solid used under/as the hatch overlay */
-  hatchFill: string
-  /** Optional solid fill drawn under the hatch (e.g. navy for highest) */
-  solidFill: string | null
-} {
-  const high = markers.find((m) => m.style.id === 'high')
-  const yours = markers.find((m) => m.style.id === 'yours')
-  const median = markers.find((m) => m.style.id === 'median')
-
-  const overlapsMedian = !!(yours && median)
-  const overlapsHigh = !!(yours && high)
-
-  if (overlapsMedian || overlapsHigh) {
-    return {
-      outline: 'var(--color-accent)',
-      stripeId: 'hist-stripe-dark',
-      hatchFill: 'url(#hist-stripe-dark)',
-      solidFill: null,
-    }
-  }
-
-  if (high) {
-    return {
-      outline: high.style.outline,
-      stripeId: `hist-stripe-${high.style.id}`,
-      hatchFill: `url(#hist-stripe-${high.style.id})`,
-      solidFill: high.style.fill ?? HIST_NAVY,
-    }
-  }
-  if (yours) {
-    return {
-      outline: yours.style.outline,
-      stripeId: `hist-stripe-${yours.style.id}`,
-      hatchFill: `url(#hist-stripe-${yours.style.id})`,
-      solidFill: null,
-    }
-  }
-  const primary = markers[0]!
-  return {
-    outline: primary.style.outline,
-    stripeId: `hist-stripe-${primary.style.id}`,
-    hatchFill: `url(#hist-stripe-${primary.style.id})`,
-    solidFill: primary.style.fill ?? null,
-  }
-}
-
-/**
- * Label stack: your score always first when present, then median, then highest.
- * Exact numeric values always follow each caption when `showValue` is set.
- */
-function buildLabelLines(
-  group: ScoreMarker[],
-): { text: string; color: string }[] {
-  const ordered = [...group].sort((a, b) => labelOrder(a.style.id) - labelOrder(b.style.id))
-  const lines: { text: string; color: string }[] = []
-  for (const m of ordered) {
-    const color = m.style.labelColor ?? m.style.outline
-    lines.push({ text: m.style.label, color })
-    if (m.style.showValue !== false) {
-      lines.push({ text: String(m.score), color })
-    }
-  }
-  return lines
-}
-
-/** your score → median score → highest score */
-function labelOrder(id: string): number {
-  if (id === 'yours') return 0
-  if (id === 'median') return 1
-  if (id === 'high') return 2
-  return 3
-}
-
-/**
- * If `fromIndex` is empty (or missing), return the nearest column with count > 0.
- * Ties break toward the higher score range.
- */
-function nearestOccupiedIndex(
-  columns: ScoreBucket[],
-  fromIndex: number,
-  score: number,
-): number {
-  if (
-    fromIndex >= 0 &&
-    fromIndex < columns.length &&
-    columns[fromIndex]!.count > 0
-  ) {
-    return fromIndex
-  }
-
-  let best = -1
-  let bestDist = Infinity
-  for (let i = 0; i < columns.length; i++) {
-    if (columns[i]!.count <= 0) continue
-    const mid = (columns[i]!.min + columns[i]!.max) / 2
-    const dist = Math.abs(mid - score)
-    if (dist < bestDist || (dist === bestDist && i > best)) {
-      bestDist = dist
-      best = i
-    }
-  }
-  return best >= 0 ? best : Math.max(0, fromIndex)
-}
-
-const LABEL_LINE_H = 12
-/** Approx mono 10px character width for collision tests. */
-const LABEL_CHAR_W = 6.2
-
-type LabelBlock = {
-  index: number
-  center: number
-  lines: { text: string; color: string }[]
-  hasYours: boolean
-  /** Priority for who keeps the top slot (lower = more important). */
-  priority: number
-}
-
-function approxLabelWidth(lines: { text: string }[]): number {
-  const longest = Math.max(1, ...lines.map((l) => l.text.length))
-  return longest * LABEL_CHAR_W
-}
-
-function labelsCollide(a: LabelBlock, b: LabelBlock): boolean {
-  const gap = Math.abs(a.center - b.center)
-  const need = (approxLabelWidth(a.lines) + approxLabelWidth(b.lines)) / 2 + 6
-  return gap < need
-}
-
-/**
- * Vertical offsets (in line units) so captions don't overlap.
- * "your score" stays put; median / highest blocks that collide with it
- * (or with each other) are pushed downward.
- */
-function labelYOffsets(blocks: LabelBlock[]): Map<number, number> {
-  const offset = new Map<number, number>()
-  for (const b of blocks) offset.set(b.index, 0)
-
-  // 1) Anything that collides with a "your score" column drops below it
-  for (const block of blocks) {
-    if (block.hasYours) continue
-    let push = 0
-    for (const yours of blocks) {
-      if (!yours.hasYours) continue
-      if (!labelsCollide(block, yours)) continue
-      push = Math.max(push, yours.lines.length)
-    }
-    offset.set(block.index, push)
-  }
-
-  // 2) Non-yours columns that still collide with each other: keep higher
-  //    priority (median over highest) on top; push the other further down.
-  const others = blocks
-    .filter((b) => !b.hasYours)
-    .sort((a, b) => a.priority - b.priority || a.index - b.index)
-
-  for (let i = 0; i < others.length; i++) {
-    const a = others[i]!
-    for (let j = i + 1; j < others.length; j++) {
-      const b = others[j]!
-      if (!labelsCollide(a, b)) continue
-      const oa = offset.get(a.index)!
-      const ob = offset.get(b.index)!
-      // Vertical ranges [oa, oa+len) and [ob, ob+len) — push b below a if overlap
-      const aEnd = oa + a.lines.length
-      const bEnd = ob + b.lines.length
-      const vertOverlap = oa < bEnd && ob < aEnd
-      if (vertOverlap || oa === ob) {
-        offset.set(b.index, aEnd)
-      }
-    }
-  }
-
-  return offset
-}
-
 export function ScoreHistogram({
   buckets,
-  markers = [],
+  yourScore,
+  average,
 }: {
   buckets: ScoreBucket[]
-  /** Highlighted scores — styles are fully parameter-driven. */
-  markers?: ScoreMarker[]
+  /** Player's score to highlight with the YOU arrow indicator above the bar. */
+  yourScore?: number | null
+  /** Mean score across all players today, shown centered below the x-axis. */
+  average?: number | null
 }) {
   if (buckets.length === 0) return null
 
@@ -417,79 +127,42 @@ export function ScoreHistogram({
   const yMax = niceYMax(maxCount)
   const ticks = yTicks(yMax)
 
-  // Place each marker on its 1000-point region column (median may snap)
-  const placed = markers
-    .map((m) => {
-      const region = regionMin(m.score)
-      let index = columns.findIndex((b) => region >= b.min && region < b.max)
-      if (index < 0) {
-        // Past the last column — start from the end for snap search
-        index = columns.length - 1
-      }
-      if (m.style.snapToNearestOccupied) {
-        index = nearestOccupiedIndex(columns, index, m.score)
-      } else if (columns[index]?.count === 0 && index >= 0) {
-        // Non-snap markers on empty columns still need a valid index for labels;
-        // keep index so we can show the caption, bar overlay uses bar height 0→min
-      }
-      if (index < 0) return null
-      // Skip drawing on empty columns unless we snapped (or it's your score)
-      if (
-        columns[index]!.count <= 0 &&
-        m.style.id !== 'yours' &&
-        !m.style.snapToNearestOccupied
-      ) {
-        return null
-      }
-      return { ...m, index }
-    })
-    .filter((m): m is ScoreMarker & { index: number } => m != null)
-
-  const byColumn = new Map<number, (ScoreMarker & { index: number })[]>()
-  for (const m of placed) {
-    const list = byColumn.get(m.index) ?? []
-    list.push(m)
-    byColumn.set(m.index, list)
+  let yourIndex = -1
+  if (yourScore != null && Number.isFinite(yourScore)) {
+    const region = regionMin(yourScore)
+    yourIndex = columns.findIndex((b) => region >= b.min && region < b.max)
+    if (yourIndex < 0) {
+      yourIndex = yourScore < columns[0]!.min ? 0 : columns.length - 1
+    }
   }
 
   const padLeft = snapDown(40) || 40
-  const padTop = snapDown(14) || GRID
+  /** Extra top padding for the YOU label + downward arrow above the plot. */
+  const padTop = GRID * 5
   const padRight = GRID
+  const padBottom = 26
   const width = 360
-  // Provisional bottom — refined after collision offsets are known
   const availW = width - padLeft - padRight
   const cellsPerBar = Math.max(1, Math.floor(availW / (columns.length * GRID)))
   const barW = cellsPerBar * GRID
   const plotW = barW * columns.length
-
-  const labelBlocks: LabelBlock[] = [...byColumn.entries()].map(
-    ([index, group]) => {
-      const hasYours = group.some((m) => m.style.id === 'yours')
-      const priority = Math.min(...group.map((m) => labelOrder(m.style.id)))
-      return {
-        index,
-        center: padLeft + index * barW + barW / 2,
-        lines: buildLabelLines(group),
-        hasYours,
-        priority,
-      }
-    },
-  )
-  const yOffsets = labelYOffsets(labelBlocks)
-  const maxLabelExtent = Math.max(
-    2,
-    ...labelBlocks.map(
-      (b) => (yOffsets.get(b.index) ?? 0) + b.lines.length,
-    ),
-  )
-  const padBottom = 14 + maxLabelExtent * LABEL_LINE_H
-  const height = 200 + padBottom
-  const plotH = snapDown(height - padTop - padBottom) || GRID * 16
+  const plotH = GRID * 20
+  const height = padTop + plotH + padBottom
   const axisY = padTop + plotH
 
-  // Unique styles for <defs> patterns
-  const styleById = new Map<string, MarkerStyle>()
-  for (const m of markers) styleById.set(m.style.id, m.style)
+  const minAxisLabel = columns[0]!.min
+  const maxAxisLabel = columns[columns.length - 1]!.max
+
+  let yourBarX = 0
+  let yourBarY = axisY
+  if (yourIndex >= 0) {
+    const bucket = columns[yourIndex]!
+    const h = (bucket.count / yMax) * plotH
+    const barH = Math.max(h, bucket.count > 0 ? GRID / 2 : 0)
+    yourBarX = padLeft + yourIndex * barW + barW / 2
+    yourBarY = padTop + plotH - barH
+  }
+  const youLabel = clampTextX(yourBarX, padLeft, padLeft + plotW)
 
   return (
     <div className="w-full overflow-x-auto">
@@ -516,10 +189,24 @@ export function ScoreHistogram({
               strokeOpacity={0.45}
             />
           </pattern>
-          {stripePattern('hist-stripe-dark', MARKER_DARK)}
-          {[...styleById.values()].map((s) => (
-            <g key={s.id}>{stripePattern(`hist-stripe-${s.id}`, s.stripe)}</g>
-          ))}
+          <pattern
+            id="hist-stripe-yours"
+            width={6}
+            height={6}
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width={6} height={6} fill="transparent" />
+            <line
+              x1={0}
+              y1={0}
+              x2={0}
+              y2={6}
+              stroke="var(--color-accent)"
+              strokeWidth={2.5}
+              strokeOpacity={0.9}
+            />
+          </pattern>
         </defs>
 
         <rect
@@ -543,7 +230,6 @@ export function ScoreHistogram({
           const isTop = tick === yMax
           return (
             <g key={tick}>
-              {/* Skip the top grid line so the plot isn't capped with a gray spine */}
               {!isTop && (
                 <line
                   x1={padLeft}
@@ -581,14 +267,13 @@ export function ScoreHistogram({
           0
         </text>
 
-        {/* Frequency bars + marker overlays fitted to bar height */}
+        {/* Frequency bars + accent highlight on the player's bar */}
         {columns.map((bucket, i) => {
           const h = (bucket.count / yMax) * plotH
           const barH = Math.max(h, bucket.count > 0 ? GRID / 2 : 0)
           const x = padLeft + i * barW
           const y = padTop + plotH - barH
-          const group = byColumn.get(i)
-          const visual = group ? resolveColumnStyle(group) : null
+          const isYours = i === yourIndex
           return (
             <g key={bucket.label}>
               <rect
@@ -596,24 +281,55 @@ export function ScoreHistogram({
                 y={y}
                 width={barW}
                 height={barH}
-                fill={
-                  visual?.solidFill
-                    ? visual.solidFill
-                    : barFill(i, columns.length)
-                }
+                fill={barFill(i, columns.length)}
               />
-              {visual &&
+              {isYours &&
                 strokedBar({
                   x,
                   y,
                   width: barW,
                   height: Math.max(barH, STROKE + 1),
-                  fill: visual.hatchFill,
-                  stroke: visual.outline,
+                  fill: 'url(#hist-stripe-yours)',
+                  stroke: 'var(--color-accent)',
                 })}
             </g>
           )
         })}
+
+        {/* YOU arrow indicator + vertical dashed line to the player's bar */}
+        {yourIndex >= 0 && (
+          <g aria-label="Your score position">
+            <text
+              x={youLabel.x}
+              y={13}
+              textAnchor={youLabel.anchor}
+              fill="var(--color-accent)"
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                fontFamily: 'var(--font-mono)',
+              }}
+            >
+              YOU
+            </text>
+            <polygon
+              points={`${yourBarX - 6},18 ${yourBarX + 6},18 ${yourBarX},25`}
+              fill="var(--color-accent)"
+            />
+            {yourBarY > 27 && (
+              <line
+                x1={yourBarX}
+                x2={yourBarX}
+                y1={27}
+                y2={yourBarY}
+                stroke="var(--color-accent)"
+                strokeWidth={2}
+                strokeDasharray="4 3"
+              />
+            )}
+          </g>
+        )}
 
         {/* Axes */}
         <line
@@ -644,52 +360,36 @@ export function ScoreHistogram({
           # of users
         </text>
 
-        {/*
-          Labels per column.
-          "your score" keeps the top band; colliding median / highest drop below.
-        */}
-        {labelBlocks.map((block) => {
-          const group = byColumn.get(block.index)!
-          const { x, anchor } = labelAnchor(
-            block.center,
-            padLeft,
-            padLeft + plotW,
-          )
-          const ordered = [...group].sort(
-            (a, b) => labelOrder(a.style.id) - labelOrder(b.style.id),
-          )
-          const tickColor =
-            ordered.find((m) => m.style.id === 'yours')?.style.outline ??
-            ordered.find((m) => m.style.id === 'median')?.style.outline ??
-            ordered[0]!.style.outline
-          const lineOffset = yOffsets.get(block.index) ?? 0
-          const baseY = axisY + 14 + lineOffset * LABEL_LINE_H
-
-          return (
-            <g key={`labels-${block.index}`}>
-              <line
-                x1={block.center}
-                x2={block.center}
-                y1={axisY}
-                y2={axisY + 6}
-                stroke={tickColor}
-                strokeWidth={1.5}
-              />
-              {block.lines.map((line, li) => (
-                <text
-                  key={`${line.text}-${li}`}
-                  x={x}
-                  y={baseY + li * LABEL_LINE_H}
-                  textAnchor={anchor}
-                  fill={line.color}
-                  style={{ fontSize: 10, fontFamily: 'var(--font-mono)' }}
-                >
-                  {line.text}
-                </text>
-              ))}
-            </g>
-          )
-        })}
+        {/* X-axis summary labels: min (left), average (center), max (right) */}
+        <text
+          x={padLeft}
+          y={axisY + 16}
+          textAnchor="start"
+          fill="#6b7280"
+          style={{ fontSize: 10, fontFamily: 'var(--font-mono)' }}
+        >
+          {minAxisLabel}
+        </text>
+        {average != null && (
+          <text
+            x={padLeft + plotW / 2}
+            y={axisY + 16}
+            textAnchor="middle"
+            fill="var(--color-ink)"
+            style={{ fontSize: 10, fontFamily: 'var(--font-mono)' }}
+          >
+            average {average.toLocaleString('en-US')}
+          </text>
+        )}
+        <text
+          x={padLeft + plotW}
+          y={axisY + 16}
+          textAnchor="end"
+          fill="#6b7280"
+          style={{ fontSize: 10, fontFamily: 'var(--font-mono)' }}
+        >
+          {maxAxisLabel.toLocaleString('en-US')}
+        </text>
       </svg>
     </div>
   )
