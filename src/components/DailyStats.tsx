@@ -143,6 +143,8 @@ export function DailyStats() {
 
   const canGoPrev = screenIndex > 0
   const canGoNext = screenIndex < END_SCREENS.length - 1
+  const prevScreen = canGoPrev ? END_SCREENS[screenIndex - 1] : null
+  const nextScreen = canGoNext ? END_SCREENS[screenIndex + 1] : null
 
   const goPrev = useCallback(() => {
     setScreenIndex((i) => Math.max(0, i - 1))
@@ -274,20 +276,26 @@ export function DailyStats() {
         type="button"
         onClick={goPrev}
         disabled={!canGoPrev}
-        aria-label="Previous end screen"
-        className="fixed top-1/2 left-4 z-20 hidden h-12 w-12 -translate-y-1/2 items-center justify-center border border-ink bg-paper text-ink transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:border-rule disabled:text-rule disabled:hover:bg-paper disabled:hover:text-rule md:flex lg:left-8"
+        aria-label={prevScreen ? `Previous screen: ${prevScreen.label}` : 'Previous end screen'}
+        className="fixed top-1/2 left-4 z-20 hidden min-h-12 min-w-12 -translate-y-1/2 cursor-pointer flex-col items-center justify-center gap-1 border border-ink bg-ink px-3 py-2.5 text-paper transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:border-rule disabled:bg-paper disabled:text-rule disabled:hover:bg-paper md:flex lg:left-6 lg:min-w-28"
       >
         <ArrowIcon direction="left" />
+        <span className="hidden font-mono text-[10px] leading-tight font-semibold tracking-[0.06em] uppercase lg:block">
+          {prevScreen ? prevScreen.label : 'Start'}
+        </span>
       </button>
 
       <button
         type="button"
         onClick={goNext}
         disabled={!canGoNext}
-        aria-label="Next end screen"
-        className="fixed top-1/2 right-4 z-20 hidden h-12 w-12 -translate-y-1/2 items-center justify-center border border-ink bg-paper text-ink transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:border-rule disabled:text-rule disabled:hover:bg-paper disabled:hover:text-rule md:flex lg:right-8"
+        aria-label={nextScreen ? `Next screen: ${nextScreen.label}` : 'Next end screen'}
+        className="fixed top-1/2 right-4 z-20 hidden min-h-12 min-w-12 -translate-y-1/2 cursor-pointer flex-col items-center justify-center gap-1 border border-ink bg-ink px-3 py-2.5 text-paper transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:border-rule disabled:bg-paper disabled:text-rule disabled:hover:bg-paper md:flex lg:right-6 lg:min-w-28"
       >
         <ArrowIcon direction="right" />
+        <span className="hidden font-mono text-[10px] leading-tight font-semibold tracking-[0.06em] uppercase lg:block">
+          {nextScreen ? nextScreen.label : 'End'}
+        </span>
       </button>
 
       {/* Constant scoring report header */}
@@ -675,13 +683,13 @@ export function DailyStats() {
         aria-label="End screen navigation"
         className="sticky bottom-4 z-10 mt-auto flex justify-center pt-2"
       >
-        <div className="inline-flex items-center gap-3 border border-ink bg-paper px-3 py-2">
+        <div className="inline-flex items-center gap-3 border-2 border-ink bg-paper px-3 py-2">
           <button
             type="button"
             onClick={goPrev}
             disabled={!canGoPrev}
-            aria-label="Previous end screen"
-            className="flex h-8 w-8 items-center justify-center border border-ink text-ink transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:border-rule disabled:text-rule disabled:hover:bg-paper disabled:hover:text-rule md:hidden"
+            aria-label={prevScreen ? `Previous screen: ${prevScreen.label}` : 'Previous end screen'}
+            className="flex h-9 w-9 items-center justify-center border border-ink bg-ink text-paper transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:border-rule disabled:bg-paper disabled:text-rule disabled:hover:bg-paper md:hidden"
           >
             <ArrowIcon direction="left" />
           </button>
@@ -698,17 +706,17 @@ export function DailyStats() {
                     aria-selected={active}
                     aria-label={`Go to ${item.label} (${i + 1} of ${END_SCREENS.length})`}
                     onClick={() => setScreenIndex(i)}
-                    className={`h-2.5 w-2.5 border transition-colors ${
+                    className={`h-3 cursor-pointer border transition-all ${
                       active
-                        ? 'border-ink bg-accent'
-                        : 'border-muted bg-rule hover:bg-muted'
+                        ? 'w-6 border-ink bg-accent'
+                        : 'w-3 border-ink bg-paper hover:bg-ink'
                     }`}
                   />
                 )
               })}
             </div>
             <p className="meta text-[10px] text-ink" aria-live="polite">
-              {activeScreen.label} · {screenIndex + 1} / {END_SCREENS.length}
+              {activeScreen.label} · Screen {screenIndex + 1} of {END_SCREENS.length}
             </p>
           </div>
 
@@ -716,8 +724,8 @@ export function DailyStats() {
             type="button"
             onClick={goNext}
             disabled={!canGoNext}
-            aria-label="Next end screen"
-            className="flex h-8 w-8 items-center justify-center border border-ink text-ink transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:border-rule disabled:text-rule disabled:hover:bg-paper disabled:hover:text-rule md:hidden"
+            aria-label={nextScreen ? `Next screen: ${nextScreen.label}` : 'Next end screen'}
+            className="flex h-9 w-9 items-center justify-center border border-ink bg-ink text-paper transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:border-rule disabled:bg-paper disabled:text-rule disabled:hover:bg-paper md:hidden"
           >
             <ArrowIcon direction="right" />
           </button>
