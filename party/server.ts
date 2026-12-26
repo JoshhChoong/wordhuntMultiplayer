@@ -20,6 +20,7 @@ import {
   betterThanPercent,
   bucketsFromCounts,
   highScoreOf,
+  meanPositive,
   medianScore,
   dailyDateKey,
   dailyStatsStorageKey,
@@ -94,6 +95,10 @@ interface DayStatsRecord {
   submissions: Record<string, number>
   /** clientId → display name for Hall of Fame */
   names?: Record<string, string>
+  /** clientId → player's average word length (> 0) for this day */
+  avgWordLengths?: Record<string, number>
+  /** clientId → player's total words found (>= 0) for this day */
+  wordCounts?: Record<string, number>
 }
 
 /** For sockets that may already be gone: a failed send or close is not an error. */
@@ -212,9 +217,13 @@ export class DailyChallenge extends DurableObject<Env> {
     score?: number,
     clientId?: string,
     playerName?: string,
+    playerAvgWordLength?: number,
+    playerWordCount?: number,
   ) {
     const submissions = { ...record.submissions }
     const names = { ...(record.names ?? {}) }
+    const avgWordLengths = { ...(record.avgWordLengths ?? {}) }
+    const wordCounts = { ...(record.wordCounts ?? {}) }
     const counts = { ...record.counts }
     let total = record.total
     let viewerId = clientId
@@ -228,12 +237,24 @@ export class DailyChallenge extends DurableObject<Env> {
     ) {
       submissions[clientId] = score
       if (playerName) names[clientId] = playerName
+      if (playerAvgWordLength != null) {
+        avgWordLengths[clientId] = playerAvgWordLength
+      }
+      if (playerWordCount != null) {
+        wordCounts[clientId] = playerWordCount
+      }
       const bucket = String(scoreBucketMin(score))
       counts[bucket] = (counts[bucket] ?? 0) + 1
       total += 1
     } else if (score != null) {
       if (clientId && playerName && !names[clientId]) {
         names[clientId] = playerName
+      }
+      if (clientId && playerAvgWordLength != null && avgWordLengths[clientId] == null) {
+        avgWordLengths[clientId] = playerAvgWordLength
+      }
+      if (clientId && playerWordCount != null && wordCounts[clientId] == null) {
+        wordCounts[clientId] = playerWordCount
       }
       const scores = Object.values(submissions)
       if (scores.length === 0 || rankForScore(scores, score) > total) {
@@ -243,6 +264,12 @@ export class DailyChallenge extends DurableObject<Env> {
         const pendingId = `__pending:${score}`
         submissions[pendingId] = score
         if (playerName) names[pendingId] = playerName
+        if (playerAvgWordLength != null) {
+          avgWordLengths[pendingId] = playerAvgWordLength
+        }
+        if (playerWordCount != null) {
+          wordCounts[pendingId] = playerWordCount
+        }
         viewerId = pendingId
       }
     }
@@ -253,6 +280,12 @@ export class DailyChallenge extends DurableObject<Env> {
       name: names[id] ?? 'Anonymous',
       score: s,
     }))
+    const validWordLengths = Object.values(avgWordLengths).filter(
+      (n) => Number.isFinite(n) && n > 0,
+    )
+    const validWordCounts = Object.values(wordCounts).filter(
+      (n) => Number.isFinite(n) && n >= 0,
+    )
     return {
       date,
       total,
@@ -265,6 +298,10 @@ export class DailyChallenge extends DurableObject<Env> {
       betterThanPercent:
         score == null || total === 0 ? null : betterThanPercent(scores, score),
       leaderboard: topLeaderboardEntries(leaderboardEntries, viewerId, 5),
+      averageWordLength: meanPositive(validWordLengths),
+      wordLengthPlayerCount: validWordLengths.length,
+      averageWordCount: averageScore(validWordCounts),
+      wordCountPlayerCount: validWordCounts.length,
     }
   }
 
@@ -278,7 +315,36 @@ export class DailyChallenge extends DurableObject<Env> {
         : Math.max(0, Math.floor(Number(scoreParam) || 0))
     const clientId = String(url.searchParams.get('clientId') ?? '').slice(0, 80)
     const name = String(url.searchParams.get('name') ?? '').trim().slice(0, 24)
+    const avgWordLength = normalizeAvgWordLength(
+      url.searchParams.get('avgWordLength'),
+    )
+    const wordCount = normalizeWordCount(url.searchParams.get('wordCount'))
     const record = await this.record(date)
+    // Backfill word stats for a player who already submitted today before these fields existed
+    let dirty = false
+    if (
+      clientId &&
+      avgWordLength != null &&
+      record.submissions[clientId] != null &&
+      record.avgWordLengths?.[clientId] == null
+    ) {
+      record.avgWordLengths = record.avgWordLengths ?? {}
+      record.avgWordLengths[clientId] = avgWordLength
+      dirty = true
+    }
+    if (
+      clientId &&
+      wordCount != null &&
+      record.submissions[clientId] != null &&
+      record.wordCounts?.[clientId] == null
+    ) {
+      record.wordCounts = record.wordCounts ?? {}
+      record.wordCounts[clientId] = wordCount
+      dirty = true
+    }
+    if (dirty) {
+      await this.saveRecord(date, record)
+    }
     return dailyJson(
       this.payload(
         date,
@@ -286,12 +352,21 @@ export class DailyChallenge extends DurableObject<Env> {
         score,
         clientId || undefined,
         name || undefined,
+        avgWordLength,
+        wordCount,
       ),
     )
   }
 
   private async submit(request: Request): Promise<Response> {
-    let body: { date?: string; score?: number; clientId?: string; name?: string }
+    let body: {
+      date?: string
+      score?: number
+      clientId?: string
+      name?: string
+      avgWordLength?: number
+      wordCount?: number
+    }
     try {
       body = (await request.json()) as typeof body
     } catch {
@@ -302,6 +377,8 @@ export class DailyChallenge extends DurableObject<Env> {
     const score = Math.max(0, Math.floor(Number(body.score) || 0))
     const clientId = String(body.clientId ?? '').slice(0, 80)
     const name = String(body.name ?? '').trim().slice(0, 24)
+    const avgWordLength = normalizeAvgWordLength(body.avgWordLength)
+    const wordCount = normalizeWordCount(body.wordCount)
     if (!clientId) return dailyJson({ error: 'clientId required' }, 400)
 
     const record = await this.record(date)
@@ -320,13 +397,49 @@ export class DailyChallenge extends DurableObject<Env> {
         dirty = true
       }
     }
+    if (avgWordLength != null) {
+      record.avgWordLengths = record.avgWordLengths ?? {}
+      if (record.avgWordLengths[clientId] == null) {
+        record.avgWordLengths[clientId] = avgWordLength
+        dirty = true
+      }
+    }
+    if (wordCount != null) {
+      record.wordCounts = record.wordCounts ?? {}
+      if (record.wordCounts[clientId] == null) {
+        record.wordCounts[clientId] = wordCount
+        dirty = true
+      }
+    }
     if (dirty) {
       await this.saveRecord(date, record)
     }
     return dailyJson(
-      this.payload(date, record, score, clientId, name || undefined),
+      this.payload(
+        date,
+        record,
+        score,
+        clientId,
+        name || undefined,
+        avgWordLength,
+        wordCount,
+      ),
     )
   }
+}
+
+function normalizeAvgWordLength(raw: unknown): number | undefined {
+  if (raw == null || raw === '') return undefined
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0 || n > 30) return undefined
+  return Math.round(n * 1000) / 1000
+}
+
+function normalizeWordCount(raw: unknown): number | undefined {
+  if (raw == null || raw === '') return undefined
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0 || n > 500) return undefined
+  return Math.floor(n)
 }
 
 function normalizeDailyDate(raw: string | null | undefined): string {

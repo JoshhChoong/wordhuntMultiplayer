@@ -96,6 +96,14 @@ export interface DailyStatsPayload {
   betterThanPercent?: number | null
   /** Top 5 players for today's Hall of Fame. */
   leaderboard?: DailyLeaderboardEntry[]
+  /** Mean of today's players' average word lengths (letters). Null if none recorded. */
+  averageWordLength?: number | null
+  /** Number of players included in `averageWordLength`. */
+  wordLengthPlayerCount?: number
+  /** Mean of today's players' total words found, rounded to nearest integer. Null if none recorded. */
+  averageWordCount?: number | null
+  /** Number of players included in `averageWordCount`. */
+  wordCountPlayerCount?: number
 }
 
 /** Format a 1-based rank as an English ordinal (1st, 2nd, 3rd, 11th, ...). */
@@ -196,6 +204,66 @@ export function medianScore(scores: Iterable<number>): number | null {
   return Math.round((sorted[mid - 1]! + sorted[mid]!) / 2)
 }
 
+/** Mean letter length of a player's found words. Null when empty. */
+export function averageWordLength(words: Iterable<string>): number | null {
+  let letters = 0
+  let count = 0
+  for (const raw of words) {
+    const clean = String(raw ?? '').trim()
+    if (!clean) continue
+    letters += clean.length
+    count += 1
+  }
+  if (count === 0) return null
+  return letters / count
+}
+
+/** Arithmetic mean of positive finite numbers (e.g. per-player average word lengths). */
+export function meanPositive(values: Iterable<number>): number | null {
+  let sum = 0
+  let count = 0
+  for (const raw of values) {
+    const n = Number(raw)
+    if (!Number.isFinite(n) || n <= 0) continue
+    sum += n
+    count += 1
+  }
+  if (count === 0) return null
+  return Math.round((sum / count) * 1000) / 1000
+}
+
+/** Percentage difference between a player's average word length and today's field average. */
+export function wordLengthDiff(
+  yours: number,
+  fieldAverage: number,
+): { percent: number; direction: 'longer' | 'shorter' | 'same' } | null {
+  if (
+    !Number.isFinite(yours) ||
+    !Number.isFinite(fieldAverage) ||
+    yours <= 0 ||
+    fieldAverage <= 0
+  ) {
+    return null
+  }
+  const rawPct = ((yours - fieldAverage) / fieldAverage) * 100
+  const percent = Math.round(Math.abs(rawPct))
+  if (percent === 0) return { percent: 0, direction: 'same' }
+  return { percent, direction: rawPct > 0 ? 'longer' : 'shorter' }
+}
+
+/** Whole-word difference between a player's word count and today's average player. */
+export function wordCountDiff(
+  yours: number,
+  fieldAverage: number,
+): { diff: number; direction: 'more' | 'fewer' | 'same' } | null {
+  if (!Number.isFinite(yours) || !Number.isFinite(fieldAverage) || yours < 0 || fieldAverage < 0) {
+    return null
+  }
+  const delta = Math.round(yours) - Math.round(fieldAverage)
+  if (delta === 0) return { diff: 0, direction: 'same' }
+  return { diff: Math.abs(delta), direction: delta > 0 ? 'more' : 'fewer' }
+}
+
 /** Highest score in the set, or null when empty. */
 export function highScoreOf(scores: Iterable<number>): number | null {
   let max: number | null = null
@@ -216,9 +284,23 @@ export function ensurePlayerInDailyStats(
   stats: DailyStatsPayload,
   score: number,
   playerName?: string,
+  playerAvgWordLength?: number | null,
+  playerWordCount?: number | null,
 ): DailyStatsPayload {
   const safeScore = Math.max(0, Math.floor(Number(score) || 0))
   const cleanName = String(playerName ?? '').trim() || 'You'
+  const validAvgLen =
+    playerAvgWordLength != null &&
+    Number.isFinite(playerAvgWordLength) &&
+    playerAvgWordLength > 0
+      ? playerAvgWordLength
+      : null
+  const validWordCount =
+    playerWordCount != null &&
+    Number.isFinite(playerWordCount) &&
+    playerWordCount >= 0
+      ? Math.floor(playerWordCount)
+      : null
   const bucket = stats.buckets.find(
     (b) => safeScore >= b.min && safeScore < b.max,
   )
@@ -228,7 +310,30 @@ export function ensurePlayerInDailyStats(
   const emptyField =
     stats.total <= 0 && stats.buckets.every((b) => b.count <= 0)
 
-  if (!missingFromChart && !rankPastTotal && !emptyField) return stats
+  if (!missingFromChart && !rankPastTotal && !emptyField) {
+    let next = stats
+    if (
+      validAvgLen != null &&
+      (next.averageWordLength == null || (next.wordLengthPlayerCount ?? 0) === 0)
+    ) {
+      next = {
+        ...next,
+        averageWordLength: Math.round(validAvgLen * 1000) / 1000,
+        wordLengthPlayerCount: 1,
+      }
+    }
+    if (
+      validWordCount != null &&
+      (next.averageWordCount == null || (next.wordCountPlayerCount ?? 0) === 0)
+    ) {
+      next = {
+        ...next,
+        averageWordCount: validWordCount,
+        wordCountPlayerCount: 1,
+      }
+    }
+    return next
+  }
 
   const counts: Record<string, number> = {}
   for (const b of stats.buckets) {
@@ -263,6 +368,39 @@ export function ensurePlayerInDailyStats(
         { id: '__you', name: cleanName, score: safeScore },
       ]
 
+  const prevLenCount = stats.wordLengthPlayerCount ?? 0
+  const prevAvgLen = stats.averageWordLength ?? null
+  let nextAvgLen = prevAvgLen
+  let nextLenCount = prevLenCount
+  if (validAvgLen != null) {
+    if (prevAvgLen != null && prevLenCount > 0) {
+      nextLenCount = prevLenCount + 1
+      nextAvgLen =
+        Math.round(((prevAvgLen * prevLenCount + validAvgLen) / nextLenCount) * 1000) /
+        1000
+    } else {
+      nextLenCount = 1
+      nextAvgLen = Math.round(validAvgLen * 1000) / 1000
+    }
+  }
+
+  const prevWordCountPlayers = stats.wordCountPlayerCount ?? 0
+  const prevAvgWords = stats.averageWordCount ?? null
+  let nextAvgWords = prevAvgWords
+  let nextWordCountPlayers = prevWordCountPlayers
+  if (validWordCount != null) {
+    if (prevAvgWords != null && prevWordCountPlayers > 0) {
+      nextWordCountPlayers = prevWordCountPlayers + 1
+      nextAvgWords = Math.round(
+        (prevAvgWords * prevWordCountPlayers + validWordCount) /
+          nextWordCountPlayers,
+      )
+    } else {
+      nextWordCountPlayers = 1
+      nextAvgWords = validWordCount
+    }
+  }
+
   return {
     ...stats,
     total,
@@ -273,6 +411,10 @@ export function ensurePlayerInDailyStats(
     highScore: highScoreOf(scoresForMath),
     betterThanPercent: betterThanPercent(scoresForMath, safeScore),
     leaderboard: topLeaderboardEntries(mergedEntries, '__you', 5),
+    averageWordLength: nextAvgLen,
+    wordLengthPlayerCount: nextLenCount,
+    averageWordCount: nextAvgWords,
+    wordCountPlayerCount: nextWordCountPlayers,
   }
 }
 

@@ -19,6 +19,7 @@ import { isPlayableWord, preloadWordBank } from '../lib/wordBank'
 import { appendChat, chatMessage, cleanChatText } from '../shared/chat'
 import {
   DAILY_PLAYER_ID,
+  averageWordLength,
   dailyDateKey,
   dailyShareMessage,
   generateDailyBoard,
@@ -559,13 +560,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
         : undefined
     const score = you?.score ?? saved?.score
     const name = you?.name ?? saved?.name ?? (get().displayName.trim() || undefined)
+    const wordsFound = you?.wordsFound ?? saved?.wordsFound
+    const avgLen = averageWordLength(wordsFound ?? [])
+    const wordCount = wordsFound ? wordsFound.length : undefined
     set((prev) => ({
       dailyDate: date,
       dailyStatsLoading: true,
       dailyStats: prev.dailyStats?.date === date ? prev.dailyStats : null,
     }))
     try {
-      const stats = await fetchDailyStats(date, score, name)
+      const stats = await fetchDailyStats(date, score, name, avgLen, wordCount)
       if (dailyDateKey() !== date) return
       set({ dailyStats: stats, dailyStatsLoading: false })
     } catch {
@@ -714,7 +718,14 @@ async function finishDailyRun() {
   })
 
   try {
-    const stats = await submitDailyScore(result.score, result.date, result.name)
+    const avgLen = averageWordLength(result.wordsFound)
+    const stats = await submitDailyScore(
+      result.score,
+      result.date,
+      result.name,
+      avgLen,
+      result.wordsFound.length,
+    )
     if (get().dailyMode && get().dailyDate === result.date) {
       set({ dailyStats: stats, dailyStatsLoading: false })
     }

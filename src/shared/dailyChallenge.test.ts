@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   averageScore,
+  averageWordLength,
   betterThanPercent,
   bucketsFromCounts,
   countWordsByShareTier,
@@ -12,10 +13,13 @@ import {
   isDailyChallengePath,
   ensurePlayerInDailyStats,
   highScoreOf,
+  meanPositive,
   medianScore,
   rankForScore,
   scoreBucketMin,
   topLeaderboardEntries,
+  wordCountDiff,
+  wordLengthDiff,
 } from './dailyChallenge'
 
 describe('daily challenge', () => {
@@ -185,6 +189,28 @@ describe('daily challenge', () => {
       { rank: 4, name: 'Cara', score: 3200 },
       { rank: 5, name: 'Frank', score: 2500 },
     ])
+  })
+
+  it('computes average word length and comparison percentage', () => {
+    expect(averageWordLength([])).toBe(null)
+    expect(averageWordLength(['cat', 'door', 'apple'])).toBeCloseTo(4, 5)
+    expect(averageWordLength(['cat', 'bananas'])).toBeCloseTo(5, 5)
+
+    expect(meanPositive([])).toBe(null)
+    expect(meanPositive([0, -1])).toBe(null)
+    expect(meanPositive([4, 5])).toBe(4.5)
+
+    expect(wordLengthDiff(4.5, 4.0)).toEqual({ percent: 13, direction: 'longer' })
+    expect(wordLengthDiff(3.6, 4.0)).toEqual({ percent: 10, direction: 'shorter' })
+    expect(wordLengthDiff(4.0, 4.0)).toEqual({ percent: 0, direction: 'same' })
+    expect(wordLengthDiff(4.0, 0)).toBe(null)
+  })
+
+  it('computes total word count difference against the average player', () => {
+    expect(wordCountDiff(18, 14)).toEqual({ diff: 4, direction: 'more' })
+    expect(wordCountDiff(11, 14)).toEqual({ diff: 3, direction: 'fewer' })
+    expect(wordCountDiff(14, 14.4)).toEqual({ diff: 0, direction: 'same' })
+    expect(wordCountDiff(-1, 10)).toBe(null)
   })
 
   it('merges a missing local score into stats so rank, average, and leaderboard match', () => {

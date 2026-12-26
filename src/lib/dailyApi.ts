@@ -30,6 +30,10 @@ function parseStatsPayload(
     highScore?: number | null
     betterThanPercent?: number | null
     leaderboard?: DailyLeaderboardEntry[]
+    averageWordLength?: number | null
+    wordLengthPlayerCount?: number
+    averageWordCount?: number | null
+    wordCountPlayerCount?: number
   },
   fallbackDate: string,
 ): DailyStatsPayload {
@@ -80,6 +84,24 @@ function parseStatsPayload(
           ...(entry.isYou ? { isYou: true } : {}),
         }))
     : []
+  const avgLenRaw = data.averageWordLength
+  const averageWordLength =
+    avgLenRaw == null || !Number.isFinite(Number(avgLenRaw)) || Number(avgLenRaw) <= 0
+      ? null
+      : Math.round(Number(avgLenRaw) * 1000) / 1000
+  const wordLengthPlayerCount = Math.max(
+    0,
+    Math.floor(Number(data.wordLengthPlayerCount) || (averageWordLength != null ? 1 : 0)),
+  )
+  const avgWordsRaw = data.averageWordCount
+  const averageWordCount =
+    avgWordsRaw == null || !Number.isFinite(Number(avgWordsRaw)) || Number(avgWordsRaw) < 0
+      ? null
+      : Math.round(Number(avgWordsRaw))
+  const wordCountPlayerCount = Math.max(
+    0,
+    Math.floor(Number(data.wordCountPlayerCount) || (averageWordCount != null ? 1 : 0)),
+  )
   const parsed: DailyStatsPayload = {
     date: data.date ?? fallbackDate,
     total,
@@ -90,6 +112,10 @@ function parseStatsPayload(
     highScore,
     betterThanPercent,
     leaderboard,
+    averageWordLength,
+    wordLengthPlayerCount,
+    averageWordCount,
+    wordCountPlayerCount,
   }
   return parsed
 }
@@ -98,6 +124,8 @@ export async function fetchDailyStats(
   date = dailyDateKey(),
   score?: number,
   name?: string,
+  avgWordLength?: number | null,
+  wordCount?: number | null,
 ): Promise<DailyStatsPayload> {
   const base = partyHttpBase()
   if (!base) {
@@ -111,13 +139,29 @@ export async function fetchDailyStats(
       highScore: null,
       betterThanPercent: null,
       leaderboard: [],
+      averageWordLength: null,
+      wordLengthPlayerCount: 0,
+      averageWordCount: null,
+      wordCountPlayerCount: 0,
     }
-    return score != null ? ensurePlayerInDailyStats(empty, score, name) : empty
+    return score != null
+      ? ensurePlayerInDailyStats(empty, score, name, avgWordLength, wordCount)
+      : empty
   }
 
   const params = new URLSearchParams({ date })
   if (score != null) params.set('score', String(score))
   if (name?.trim()) params.set('name', name.trim().slice(0, 24))
+  if (
+    avgWordLength != null &&
+    Number.isFinite(avgWordLength) &&
+    avgWordLength > 0
+  ) {
+    params.set('avgWordLength', String(Math.round(avgWordLength * 1000) / 1000))
+  }
+  if (wordCount != null && Number.isFinite(wordCount) && wordCount >= 0) {
+    params.set('wordCount', String(Math.floor(wordCount)))
+  }
   params.set('clientId', dailyClientId())
   const res = await fetch(`${base}/daily/stats?${params}`, {
     method: 'GET',
@@ -129,13 +173,17 @@ export async function fetchDailyStats(
     (await res.json()) as Parameters<typeof parseStatsPayload>[0],
     date,
   )
-  return score != null ? ensurePlayerInDailyStats(parsed, score, name) : parsed
+  return score != null
+    ? ensurePlayerInDailyStats(parsed, score, name, avgWordLength, wordCount)
+    : parsed
 }
 
 export async function submitDailyScore(
   score: number,
   date = dailyDateKey(),
   name?: string,
+  avgWordLength?: number | null,
+  wordCount?: number | null,
 ): Promise<DailyStatsPayload> {
   const base = partyHttpBase()
   if (!base) {
@@ -149,9 +197,24 @@ export async function submitDailyScore(
       highScore: null,
       betterThanPercent: null,
       leaderboard: [],
+      averageWordLength: null,
+      wordLengthPlayerCount: 0,
+      averageWordCount: null,
+      wordCountPlayerCount: 0,
     }
-    return ensurePlayerInDailyStats(empty, score, name)
+    return ensurePlayerInDailyStats(empty, score, name, avgWordLength, wordCount)
   }
+
+  const safeAvgLen =
+    avgWordLength != null &&
+    Number.isFinite(avgWordLength) &&
+    avgWordLength > 0
+      ? Math.round(avgWordLength * 1000) / 1000
+      : undefined
+  const safeWordCount =
+    wordCount != null && Number.isFinite(wordCount) && wordCount >= 0
+      ? Math.floor(wordCount)
+      : undefined
 
   const res = await fetch(`${base}/daily/score`, {
     method: 'POST',
@@ -164,6 +227,8 @@ export async function submitDailyScore(
       score,
       clientId: dailyClientId(),
       ...(name?.trim() ? { name: name.trim().slice(0, 24) } : {}),
+      ...(safeAvgLen != null ? { avgWordLength: safeAvgLen } : {}),
+      ...(safeWordCount != null ? { wordCount: safeWordCount } : {}),
     }),
     cache: 'no-store',
   })
@@ -172,5 +237,5 @@ export async function submitDailyScore(
     (await res.json()) as Parameters<typeof parseStatsPayload>[0],
     date,
   )
-  return ensurePlayerInDailyStats(parsed, score, name)
+  return ensurePlayerInDailyStats(parsed, score, name, avgWordLength, wordCount)
 }

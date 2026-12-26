@@ -3,8 +3,13 @@ import { recapBoards } from '../lib/matchRecap'
 import { useDefinition } from '../lib/wordBank'
 import {
   DAILY_PLAYER_ID,
+  averageWordLength,
+  countWordsByShareTier,
+  wordCountDiff,
+  wordLengthDiff,
   type DailyLeaderboardEntry,
 } from '../shared/dailyChallenge'
+import { scorePopColor, scorePopColorCss } from '../shared/scorePopColor'
 import { findWordPath } from '../shared/solver'
 import { sortLongestFirst } from '../shared/words'
 import { useGameStore } from '../store/gameStore'
@@ -18,8 +23,18 @@ const SWIPE_MIN_PX = 48
 
 const END_SCREENS = [
   { id: 'words', label: 'Your Words' },
+  { id: 'wordLength', label: 'Word Length' },
+  { id: 'totalWords', label: 'Total Words' },
   { id: 'distribution', label: 'Score Distribution' },
   { id: 'hallOfFame', label: 'Hall of Fame' },
+] as const
+
+const LENGTH_TIERS = [
+  { label: '3 letters', len: 3 },
+  { label: '4 letters', len: 4 },
+  { label: '5 letters', len: 5 },
+  { label: '6 letters', len: 6 },
+  { label: '7+ letters', len: 7 },
 ] as const
 
 function ArrowIcon({ direction }: { direction: 'left' | 'right' }) {
@@ -188,6 +203,35 @@ export function DailyStats() {
     dailyStats && dailyDate && dailyStats.date === dailyDate ? dailyStats : null
   const buckets = statsForToday?.buckets ?? []
   const leaderboard = statsForToday?.leaderboard ?? []
+  const yourAvgWordLength = useMemo(
+    () => averageWordLength(wordsFound),
+    [wordsFound],
+  )
+  const wordLengthTierCounts = useMemo(
+    () => countWordsByShareTier(wordsFound),
+    [wordsFound],
+  )
+  const fieldAvgWordLength = statsForToday?.averageWordLength ?? null
+  const fieldWordLengthCount = statsForToday?.wordLengthPlayerCount ?? 0
+  const lengthComparison = useMemo(
+    () =>
+      yourAvgWordLength != null &&
+      fieldAvgWordLength != null &&
+      fieldWordLengthCount >= 2
+        ? wordLengthDiff(yourAvgWordLength, fieldAvgWordLength)
+        : null,
+    [yourAvgWordLength, fieldAvgWordLength, fieldWordLengthCount],
+  )
+  const fieldAvgWordCount = statsForToday?.averageWordCount ?? null
+  const fieldWordCountPlayers = statsForToday?.wordCountPlayerCount ?? 0
+  const wordCountComparison = useMemo(
+    () =>
+      fieldAvgWordCount != null && fieldWordCountPlayers >= 2
+        ? wordCountDiff(wordsFound.length, fieldAvgWordCount)
+        : null,
+    [wordsFound.length, fieldAvgWordCount, fieldWordCountPlayers],
+  )
+  const totalPossibleWords = state?.allPossibleWords.length ?? 0
   const activeScreen = END_SCREENS[screenIndex]!
 
   const onShare = async () => {
@@ -355,6 +399,225 @@ export function DailyStats() {
               )}
             </div>
           </div>
+        )}
+
+        {activeScreen.id === 'wordLength' && (
+          <section className="mx-auto max-w-lg">
+            <h2 className="section-head mb-3">Word length</h2>
+            <div className="border border-rule bg-paper px-5 py-6 text-center sm:px-6">
+              {yourAvgWordLength == null ? (
+                <p className="font-headline text-lg italic text-muted">
+                  You didn&apos;t find any words this round.
+                </p>
+              ) : (
+                <>
+                  <p className="font-headline text-lg italic text-ink sm:text-xl">
+                    Your average word length was
+                  </p>
+                  <p className="mt-1 font-masthead text-5xl font-black tabular-nums text-ink sm:text-6xl">
+                    {yourAvgWordLength.toFixed(2)}
+                  </p>
+                  <p className="mt-1 font-headline text-lg italic text-ink sm:text-xl">
+                    letters long
+                  </p>
+
+                  <div className="my-5 border-t border-rule" />
+
+                  {lengthComparison && fieldAvgWordLength != null ? (
+                    lengthComparison.direction === 'same' ? (
+                      <>
+                        <p className="font-headline text-base italic text-muted sm:text-lg">
+                          That&apos;s right on par with the average player&apos;s
+                        </p>
+                        <p className="mt-1 font-masthead text-3xl font-black tabular-nums text-ink sm:text-4xl">
+                          {fieldAvgWordLength.toFixed(2)}{' '}
+                          <span className="font-headline text-lg font-normal italic">
+                            letters long
+                          </span>
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-headline text-base italic text-muted sm:text-lg">
+                          That&apos;s
+                        </p>
+                        <p
+                          className={`mt-1 font-masthead text-3xl font-black tabular-nums sm:text-4xl ${
+                            lengthComparison.direction === 'longer'
+                              ? 'text-accent'
+                              : 'text-ink'
+                          }`}
+                        >
+                          {lengthComparison.percent}% {lengthComparison.direction}
+                        </p>
+                        <p className="mt-1 font-headline text-base italic text-ink sm:text-lg">
+                          than the average player&apos;s average word of{' '}
+                          <span className="font-masthead text-xl font-black not-italic tabular-nums text-ink sm:text-2xl">
+                            {fieldAvgWordLength.toFixed(2)}
+                          </span>{' '}
+                          letters long
+                        </p>
+                      </>
+                    )
+                  ) : dailyStatsLoading ? (
+                    <p className="font-headline text-base italic text-muted">
+                      Comparing with today&apos;s players…
+                    </p>
+                  ) : (
+                    <p className="font-headline text-base italic text-muted">
+                      Check back as more players finish to see how you compare.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {wordsFound.length > 0 && (
+              <div className="mt-5">
+                <div className="mb-2 flex items-baseline justify-between">
+                  <p className="meta">Your breakdown</p>
+                  {player?.longestWord && (
+                    <p className="meta flex items-center gap-1.5">
+                      <span>Longest:</span>
+                      <span
+                        className="px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase"
+                        style={scorePopColorCss(player.longestWord.length)}
+                      >
+                        {player.longestWord}
+                      </span>
+                    </p>
+                  )}
+                </div>
+                <ul className="space-y-2 border border-rule bg-paper px-4 py-3.5 sm:px-5">
+                  {LENGTH_TIERS.map((tier, idx) => {
+                    const count = wordLengthTierCounts[idx] ?? 0
+                    const maxCount = Math.max(1, ...wordLengthTierCounts)
+                    const pct = Math.round((count / maxCount) * 100)
+                    return (
+                      <li
+                        key={tier.label}
+                        className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3"
+                      >
+                        <span className="meta text-ink">{tier.label}</span>
+                        <div className="h-3 border border-rule bg-paper">
+                          {count > 0 && (
+                            <div
+                              className="h-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: scorePopColor(tier.len),
+                              }}
+                            />
+                          )}
+                        </div>
+                        <span className="text-right font-mono text-xs font-semibold tabular-nums text-ink">
+                          {count}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeScreen.id === 'totalWords' && (
+          <section className="mx-auto max-w-lg">
+            <h2 className="section-head mb-3">Total words</h2>
+            <div className="border border-rule bg-paper px-5 py-6 text-center sm:px-6">
+              <p className="font-headline text-lg italic text-ink sm:text-xl">
+                You got
+              </p>
+              <p className="mt-1 font-masthead text-5xl font-black tabular-nums text-ink sm:text-6xl">
+                {wordsFound.length}
+              </p>
+              <p className="mt-1 font-headline text-lg italic text-ink sm:text-xl">
+                {wordsFound.length === 1 ? 'word' : 'words'}
+              </p>
+
+              <div className="my-5 border-t border-rule" />
+
+              {wordCountComparison && fieldAvgWordCount != null ? (
+                wordCountComparison.direction === 'same' ? (
+                  <>
+                    <p className="font-headline text-base italic text-muted sm:text-lg">
+                      That&apos;s right on par with the average person
+                    </p>
+                    <p className="mt-1 font-masthead text-3xl font-black tabular-nums text-ink sm:text-4xl">
+                      {fieldAvgWordCount}{' '}
+                      <span className="font-headline text-lg font-normal italic">
+                        {fieldAvgWordCount === 1 ? 'word' : 'words'}
+                      </span>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-headline text-base italic text-muted sm:text-lg">
+                      That&apos;s
+                    </p>
+                    <p
+                      className={`mt-1 font-masthead text-3xl font-black tabular-nums sm:text-4xl ${
+                        wordCountComparison.direction === 'more'
+                          ? 'text-accent'
+                          : 'text-ink'
+                      }`}
+                    >
+                      {wordCountComparison.diff} {wordCountComparison.direction}
+                    </p>
+                    <p className="mt-1 font-headline text-base italic text-ink sm:text-lg">
+                      than the average person&apos;s{' '}
+                      <span className="font-masthead text-xl font-black not-italic tabular-nums text-ink sm:text-2xl">
+                        {fieldAvgWordCount}
+                      </span>{' '}
+                      {fieldAvgWordCount === 1 ? 'word' : 'words'}
+                    </p>
+                  </>
+                )
+              ) : dailyStatsLoading ? (
+                <p className="font-headline text-base italic text-muted">
+                  Comparing with today&apos;s players…
+                </p>
+              ) : (
+                <p className="font-headline text-base italic text-muted">
+                  Check back as more players finish to see how you compare.
+                </p>
+              )}
+            </div>
+
+            {totalPossibleWords > 0 && (
+              <div className="mt-5">
+                <div className="mb-2 flex items-baseline justify-between">
+                  <p className="meta">Board coverage</p>
+                  <p className="meta">
+                    <span className="text-ink">{wordsFound.length}</span> of{' '}
+                    <span className="text-ink">{totalPossibleWords}</span> possible
+                  </p>
+                </div>
+                <div className="border border-rule bg-paper px-4 py-3.5 sm:px-5">
+                  <div className="h-3 border border-rule bg-paper">
+                    {wordsFound.length > 0 && (
+                      <div
+                        className="h-full bg-accent"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              2,
+                              Math.round((wordsFound.length / totalPossibleWords) * 100),
+                            ),
+                          )}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <p className="meta mt-2 text-right text-ink">
+                    {Math.round((wordsFound.length / totalPossibleWords) * 100)}% of today&apos;s board
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         {activeScreen.id === 'distribution' && (
