@@ -22,9 +22,9 @@ const MAX_MISSED_SHOWN = 60
 const SWIPE_MIN_PX = 48
 
 const END_SCREENS = [
-  { id: 'performance', label: 'Performance' },
-  { id: 'words', label: 'Your Words' },
   { id: 'hallOfFame', label: 'Hall of Fame' },
+  { id: 'words', label: 'Your Words' },
+  { id: 'performance', label: 'Performance' },
 ] as const
 
 const LENGTH_TIERS = [
@@ -296,11 +296,11 @@ export function DailyStats() {
         </span>
       </button>
 
-      {/* Header + scoring report (shown on Performance and Hall of Fame) */}
+      {/* Header + scoring report (shown on Hall of Fame) */}
       <div className="mx-auto flex w-full max-w-lg flex-col gap-6 sm:gap-7">
         <RoomHeader title="How you did" />
 
-        {(activeScreen.id === 'performance' || activeScreen.id === 'hallOfFame') && (
+        {activeScreen.id === 'hallOfFame' && (
           <>
             <header className="border-b border-rule pb-5">
               <p className="meta text-center">{dailyDate}</p>
