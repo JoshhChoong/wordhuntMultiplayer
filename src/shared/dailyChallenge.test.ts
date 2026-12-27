@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CUSTOM_DAILY_BOARDS, parseCustomDailyBoard } from './dailyBoards'
 import {
   averageScore,
   averageWordLength,
@@ -60,6 +61,27 @@ describe('daily challenge', () => {
     const a = generateDailyBoard('2026-03-08')
     const b = generateDailyBoard('2026-03-09')
     expect(a.board).not.toEqual(b.board)
+  })
+
+  it('uses a manual board override when configured for that date', () => {
+    const dealt = generateDailyBoard('2026-12-27', {
+      '2026-12-27': ['m e w i', 'o g g n', 'd e l u', 'b r u h'],
+    })
+    expect(dealt.board).toEqual([
+      ['M', 'E', 'W', 'I'],
+      ['O', 'G', 'G', 'N'],
+      ['D', 'E', 'L', 'U'],
+      ['B', 'R', 'U', 'H'],
+    ])
+    expect(dealt.words).toContain('mewing')
+    expect(dealt.words).toContain('bruh')
+  })
+
+  it('validates every configured custom daily board', () => {
+    for (const [date, raw] of Object.entries(CUSTOM_DAILY_BOARDS)) {
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(parseCustomDailyBoard(raw), date).not.toBeNull()
+    }
   })
 
   it('builds frequency buckets from counts', () => {

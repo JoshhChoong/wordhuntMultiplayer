@@ -1,5 +1,7 @@
 import { generateValidBoard, type DealtBoard } from './board'
+import { CUSTOM_DAILY_BOARDS, parseCustomDailyBoard } from './dailyBoards'
 import { hashString, mulberry32 } from './rng'
+import { solveBoard } from './solver'
 
 /** Public share destination (no scheme in copy text; linked as https). */
 export const DAILY_SHARE_HOST = 'wordhunters.online'
@@ -32,8 +34,16 @@ export function dailyStatsStorageKey(dateKey: string = dailyDateKey()): string {
   return `eastern:${dateKey}`
 }
 
-/** Same board worldwide for a given Eastern calendar date. */
-export function generateDailyBoard(dateKey: string = dailyDateKey()): DealtBoard {
+/** Same board worldwide for a given Eastern calendar date (uses manual override if set). */
+export function generateDailyBoard(
+  dateKey: string = dailyDateKey(),
+  overrides: Record<string, string | readonly string[]> = CUSTOM_DAILY_BOARDS,
+): DealtBoard {
+  const custom = overrides[dateKey]
+  if (custom) {
+    const board = parseCustomDailyBoard(custom)
+    if (board) return { board, words: solveBoard(board) }
+  }
   const rng = mulberry32(hashString(`word-hunters-daily-eastern:${dateKey}`))
   return generateValidBoard(undefined, undefined, rng)
 }
