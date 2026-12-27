@@ -36,7 +36,7 @@ export function MatchResults() {
   const shareDailyResult = useGameStore((s) => s.shareDailyResult)
   /** "board:player" keys of the leaderboard rows whose words are hidden */
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
-  const [previewWord, setPreviewWord] = useState<string | null>(null)
+  const [previewWord, setPreviewWord] = useState<string | null | undefined>(undefined)
   const [boardIndex, setBoardIndex] = useState(0)
   const [shareCopied, setShareCopied] = useState(false)
   const swipeStartX = useRef<number | null>(null)
@@ -55,11 +55,21 @@ export function MatchResults() {
   const index = Math.min(Math.max(0, boardIndex), Math.max(0, boards.length - 1))
   const board = boards[index] ?? null
 
-  const previewPath = useMemo(
-    () => (board && previewWord ? findWordPath(board.board, previewWord) : null),
-    [board, previewWord],
+  const ranked = useMemo(
+    () => (board && state ? rankBoard(board, state.players) : []),
+    [board, state],
   )
-  const shownWord = previewWord && previewPath ? previewWord : null
+  const defaultPreviewWord = useMemo(() => {
+    if (!board) return null
+    const yourWords = ranked.find((entry) => entry.playerId === yourId)?.words ?? []
+    return yourWords.find((w) => findWordPath(board.board, w) !== null) ?? null
+  }, [board, ranked, yourId])
+  const activePreviewWord = previewWord === undefined ? defaultPreviewWord : previewWord
+  const previewPath = useMemo(
+    () => (board && activePreviewWord ? findWordPath(board.board, activePreviewWord) : null),
+    [board, activePreviewWord],
+  )
+  const shownWord = activePreviewWord && previewPath ? activePreviewWord : null
   const shownDefinition = useDefinition(shownWord)
 
   if (!state || state.phase !== 'finished') return null
@@ -74,7 +84,6 @@ export function MatchResults() {
   const lobbyCount = lobbyIds.filter((id) =>
     state.players.some((p) => p.id === id),
   ).length
-  const ranked = board ? rankBoard(board, state.players) : []
   const missed = board
     ? sortLongestFirst(board.missedWords).slice(0, MAX_MISSED_SHOWN)
     : []
@@ -86,7 +95,7 @@ export function MatchResults() {
   const selectBoard = (next: number) => {
     if (next < 0 || next >= boards.length) return
     setBoardIndex(next)
-    setPreviewWord(null)
+    setPreviewWord(undefined)
   }
 
   /** Preview a word, as long as it is on the selected board. */
@@ -108,7 +117,7 @@ export function MatchResults() {
         key={w}
         word={w}
         interactive
-        active={previewWord === w}
+        active={shownWord === w}
         onHighlight={selectWord}
       />
     ))

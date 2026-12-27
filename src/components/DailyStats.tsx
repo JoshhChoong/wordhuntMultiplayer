@@ -123,7 +123,7 @@ export function DailyStats() {
 
   const [copied, setCopied] = useState(false)
   const [screenIndex, setScreenIndex] = useState(0)
-  const [previewWord, setPreviewWord] = useState<string | null>(null)
+  const [previewWord, setPreviewWord] = useState<string | null | undefined>(undefined)
   const swipeStartX = useRef<number | null>(null)
 
   useEffect(() => {
@@ -186,11 +186,16 @@ export function DailyStats() {
     [board],
   )
 
-  const previewPath = useMemo(
-    () => (board && previewWord ? findWordPath(board.board, previewWord) : null),
-    [board, previewWord],
+  const defaultPreviewWord = useMemo(
+    () => (board ? wordsFound.find((w) => findWordPath(board.board, w) !== null) ?? null : null),
+    [board, wordsFound],
   )
-  const shownWord = previewWord && previewPath ? previewWord : null
+  const activePreviewWord = previewWord === undefined ? defaultPreviewWord : previewWord
+  const previewPath = useMemo(
+    () => (board && activePreviewWord ? findWordPath(board.board, activePreviewWord) : null),
+    [board, activePreviewWord],
+  )
+  const shownWord = activePreviewWord && previewPath ? activePreviewWord : null
   const shownDefinition = useDefinition(shownWord)
 
   const selectWord = (word: string | null) => {
@@ -247,7 +252,7 @@ export function DailyStats() {
         key={w}
         word={w}
         interactive
-        active={previewWord === w}
+        active={shownWord === w}
         onHighlight={selectWord}
       />
     ))
