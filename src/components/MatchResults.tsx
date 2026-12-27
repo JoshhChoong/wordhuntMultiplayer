@@ -79,6 +79,7 @@ export function MatchResults() {
     ? sortLongestFirst(board.missedWords).slice(0, MAX_MISSED_SHOWN)
     : []
   const singleBoard = boards.length === 1
+  const useTwoCol = !dailyMode && playerCount >= 2
   const boardLabel = (suffix: string) =>
     singleBoard ? suffix : `Board ${index + 1} ${suffix}`
 
@@ -164,7 +165,11 @@ export function MatchResults() {
   }
 
   return (
-    <div className="mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10 md:max-w-4xl">
+    <div
+      className={`mx-auto flex min-h-(--app-height) max-w-lg flex-col gap-6 px-5 py-8 sm:gap-8 sm:px-6 sm:py-10 ${
+        useTwoCol ? 'md:max-w-4xl' : ''
+      }`}
+    >
       <RoomHeader
         code={dailyMode ? undefined : state.code}
         title={dailyMode ? 'Daily Challenge' : 'Victory!'}
@@ -235,7 +240,9 @@ export function MatchResults() {
 
       {board && (
         <div
-          className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-x-0"
+          className={`flex flex-col gap-6 ${
+            useTwoCol ? 'md:grid md:grid-cols-2 md:gap-x-0' : ''
+          }`}
           // Swipe sideways to move between boards
           onTouchStart={(e) => {
             swipeStartX.current = e.changedTouches[0]?.clientX ?? null
@@ -251,7 +258,10 @@ export function MatchResults() {
           }}
         >
           {!singleBoard && (
-            <nav aria-label="Board selector" className="md:col-span-2">
+            <nav
+              aria-label="Board selector"
+              className={useTwoCol ? 'md:col-span-2' : ''}
+            >
               <div className="flex overflow-x-auto overscroll-x-contain border-y border-ink [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {boards.map((b, i) => (
                   <button
@@ -272,7 +282,7 @@ export function MatchResults() {
             </nav>
           )}
 
-          <section className="md:border-r md:border-rule md:pr-6">
+          <section className={useTwoCol ? 'md:border-r md:border-rule md:pr-6' : ''}>
             <Heading gap="mb-1">
               {dailyMode ? 'Your words' : boardLabel('leaderboard')}
             </Heading>
@@ -281,7 +291,7 @@ export function MatchResults() {
             </ol>
           </section>
 
-          <div className="flex flex-col gap-6 md:pl-6">
+          <div className={`flex flex-col gap-6 ${useTwoCol ? 'md:pl-6' : ''}`}>
             <section>
               <Heading>{boardLabel('preview')}</Heading>
               <div className="flex min-h-[13.5rem] flex-col items-center gap-4 border-b border-rule py-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">

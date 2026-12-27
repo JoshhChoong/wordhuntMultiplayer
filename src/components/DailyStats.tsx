@@ -22,9 +22,8 @@ const MAX_MISSED_SHOWN = 60
 const SWIPE_MIN_PX = 48
 
 const END_SCREENS = [
-  { id: 'distribution', label: 'Score Distribution' },
-  { id: 'words', label: 'Your Words' },
   { id: 'performance', label: 'Performance' },
+  { id: 'words', label: 'Your Words' },
   { id: 'hallOfFame', label: 'Hall of Fame' },
 ] as const
 
@@ -297,11 +296,11 @@ export function DailyStats() {
         </span>
       </button>
 
-      {/* Header + scoring report (shown on Score Distribution and Hall of Fame) */}
+      {/* Header + scoring report (shown on Performance and Hall of Fame) */}
       <div className="mx-auto flex w-full max-w-lg flex-col gap-6 sm:gap-7">
         <RoomHeader title="How you did" />
 
-        {(activeScreen.id === 'distribution' || activeScreen.id === 'hallOfFame') && (
+        {(activeScreen.id === 'performance' || activeScreen.id === 'hallOfFame') && (
           <>
             <header className="border-b border-rule pb-5">
               <p className="meta text-center">{dailyDate}</p>
@@ -349,8 +348,8 @@ export function DailyStats() {
       {/* Active end screen content */}
       <main className="w-full flex-1">
         {activeScreen.id === 'words' && board && (
-          <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-x-0">
-            <section className="md:border-r md:border-rule md:pr-6">
+          <div className="mx-auto flex max-w-lg flex-col gap-6">
+            <section>
               <div className="mb-3 flex items-baseline justify-between border-t-2 border-ink pt-2">
                 <h2 className="font-headline text-xl leading-tight font-semibold text-ink">
                   Your words
@@ -370,45 +369,43 @@ export function DailyStats() {
               )}
             </section>
 
-            <div className="flex flex-col gap-6 md:pl-6">
-              <section>
-                <h2 className="section-head mb-2">Preview</h2>
-                <div className="flex min-h-[13.5rem] flex-col items-center gap-4 border-b border-rule py-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
-                  <MiniBoard
-                    board={board.board}
-                    path={shownWord ? previewPath : null}
-                    word={shownWord ?? undefined}
-                  />
-                  <div className="h-24 w-full overflow-y-auto text-center sm:h-auto sm:max-h-44 sm:w-56 sm:text-left">
-                    {shownWord ? (
-                      <>
-                        <p className="font-headline text-xl font-semibold uppercase tracking-wide text-ink">
-                          {shownWord}
-                        </p>
-                        {shownDefinition && (
-                          <p className="mt-1 text-sm leading-snug text-ink">
-                            {shownDefinition}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-sm italic text-muted">
-                        Tap a word to view it on the board
+            <section>
+              <h2 className="section-head mb-2">Preview</h2>
+              <div className="flex min-h-[13.5rem] flex-col items-center gap-4 border-b border-rule py-4 sm:flex-row sm:items-start sm:justify-center sm:gap-6">
+                <MiniBoard
+                  board={board.board}
+                  path={shownWord ? previewPath : null}
+                  word={shownWord ?? undefined}
+                />
+                <div className="h-24 w-full overflow-y-auto text-center sm:h-auto sm:max-h-44 sm:w-56 sm:text-left">
+                  {shownWord ? (
+                    <>
+                      <p className="font-headline text-xl font-semibold uppercase tracking-wide text-ink">
+                        {shownWord}
                       </p>
-                    )}
-                  </div>
+                      {shownDefinition && (
+                        <p className="mt-1 text-sm leading-snug text-ink">
+                          {shownDefinition}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm italic text-muted">
+                      Tap a word to view it on the board
+                    </p>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {missed.length > 0 && (
+              <section>
+                <h2 className="section-head mb-2">Missed words</h2>
+                <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain border-b border-rule pt-1 pb-3 sm:max-h-48">
+                  {chips(missed)}
                 </div>
               </section>
-
-              {missed.length > 0 && (
-                <section>
-                  <h2 className="section-head mb-2">Missed words</h2>
-                  <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain border-b border-rule pt-1 pb-3 sm:max-h-48">
-                    {chips(missed)}
-                  </div>
-                </section>
-              )}
-            </div>
+            )}
           </div>
         )}
 
@@ -600,40 +597,39 @@ export function DailyStats() {
                 </div>
               </div>
             </div>
-          </section>
-        )}
 
-        {activeScreen.id === 'distribution' && (
-          <section className="mx-auto max-w-lg">
-            <h2 className="section-head mb-3">Score distribution</h2>
-            {dailyStatsLoading && buckets.length === 0 ? (
-              <p className="text-sm italic text-muted">Loading results…</p>
-            ) : buckets.length === 0 ? (
-              <p className="text-sm italic text-muted">
-                No scores for today yet. Check back as more hunters finish.
-              </p>
-            ) : (
-              <div className="border border-rule bg-paper px-3 py-4 sm:px-4">
-                {statsForToday?.rank != null && statsForToday.total > 0 && (
-                  <div className="mb-3">
-                    {statsForToday.betterThanPercent != null ? (
-                      <p className="font-headline text-base italic text-accent sm:text-lg">
-                        Better than {statsForToday.betterThanPercent}% of players
-                      </p>
-                    ) : (
-                      <p className="font-headline text-base italic text-muted sm:text-lg">
-                        First player today
-                      </p>
-                    )}
-                  </div>
-                )}
-                <ScoreHistogram
-                  buckets={buckets}
-                  yourScore={score}
-                  average={statsForToday?.average ?? null}
-                />
-              </div>
-            )}
+            {/* Score distribution histogram directly underneath Performance */}
+            <div className="mt-6">
+              <h2 className="section-head mb-3">Score distribution</h2>
+              {dailyStatsLoading && buckets.length === 0 ? (
+                <p className="text-sm italic text-muted">Loading results…</p>
+              ) : buckets.length === 0 ? (
+                <p className="text-sm italic text-muted">
+                  No scores for today yet. Check back as more hunters finish.
+                </p>
+              ) : (
+                <div className="border border-rule bg-paper px-3 py-4 sm:px-4">
+                  {statsForToday?.rank != null && statsForToday.total > 0 && (
+                    <div className="mb-3">
+                      {statsForToday.betterThanPercent != null ? (
+                        <p className="font-headline text-base italic text-accent sm:text-lg">
+                          Better than {statsForToday.betterThanPercent}% of players
+                        </p>
+                      ) : (
+                        <p className="font-headline text-base italic text-muted sm:text-lg">
+                          First player today
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <ScoreHistogram
+                    buckets={buckets}
+                    yourScore={score}
+                    average={statsForToday?.average ?? null}
+                  />
+                </div>
+              )}
+            </div>
           </section>
         )}
 
