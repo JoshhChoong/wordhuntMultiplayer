@@ -463,7 +463,7 @@ export function DailyStats() {
                     {wordCountComparison && fieldAvgWordCount != null ? (
                       wordCountComparison.direction === 'same' ? (
                         <span className="font-medium text-muted">
-                          Right on average ({fieldAvgWordCount})
+                          Right on avg. ({fieldAvgWordCount})
                         </span>
                       ) : (
                         <span
@@ -479,7 +479,7 @@ export function DailyStats() {
                             }
                           />
                           {wordCountComparison.diff} {wordCountComparison.direction} than
-                          average ({fieldAvgWordCount})
+                          avg. ({fieldAvgWordCount})
                         </span>
                       )
                     ) : dailyStatsLoading ? (
@@ -501,7 +501,7 @@ export function DailyStats() {
                     ) : lengthComparison && fieldAvgWordLength != null ? (
                       lengthComparison.direction === 'same' ? (
                         <span className="font-medium text-muted">
-                          Right on average ({fieldAvgWordLength.toFixed(2)})
+                          Right on avg. ({fieldAvgWordLength.toFixed(2)})
                         </span>
                       ) : (
                         <span
@@ -517,7 +517,7 @@ export function DailyStats() {
                             }
                           />
                           {lengthComparison.percent}% {lengthComparison.direction} than
-                          average ({fieldAvgWordLength.toFixed(2)})
+                          avg. ({fieldAvgWordLength.toFixed(2)})
                         </span>
                       )
                     ) : dailyStatsLoading ? (
