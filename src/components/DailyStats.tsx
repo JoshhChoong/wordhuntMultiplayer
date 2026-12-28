@@ -56,6 +56,27 @@ function ArrowIcon({ direction }: { direction: 'left' | 'right' }) {
   )
 }
 
+function TrendArrow({ direction }: { direction: 'up' | 'down' }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      className="mr-1 inline-block h-3.5 w-3.5 align-[-0.15em]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {direction === 'up' ? (
+        <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
+      ) : (
+        <path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" />
+      )}
+    </svg>
+  )
+}
+
 function HallOfFameList({
   entries,
   loading,
@@ -438,28 +459,33 @@ export function DailyStats() {
                   <p className="mt-1 font-masthead text-4xl font-black tabular-nums text-ink sm:text-5xl">
                     {wordsFound.length}
                   </p>
-                  <p className="mt-1.5 font-headline text-sm italic text-muted sm:text-base">
+                  <p className="mt-1.5 font-headline text-sm leading-snug tabular-nums sm:text-base">
                     {wordCountComparison && fieldAvgWordCount != null ? (
                       wordCountComparison.direction === 'same' ? (
-                        <>Right on par ({fieldAvgWordCount} avg)</>
+                        <span className="font-medium text-muted">
+                          Right on average ({fieldAvgWordCount})
+                        </span>
                       ) : (
-                        <>
-                          <span
-                            className={`font-semibold not-italic ${
-                              wordCountComparison.direction === 'more'
-                                ? 'text-accent'
-                                : 'text-ink'
-                            }`}
-                          >
-                            {wordCountComparison.diff} {wordCountComparison.direction}
-                          </span>{' '}
-                          ({fieldAvgWordCount} avg)
-                        </>
+                        <span
+                          className={`font-medium ${
+                            wordCountComparison.direction === 'more'
+                              ? 'text-positive'
+                              : 'text-accent'
+                          }`}
+                        >
+                          <TrendArrow
+                            direction={
+                              wordCountComparison.direction === 'more' ? 'up' : 'down'
+                            }
+                          />
+                          {wordCountComparison.diff} {wordCountComparison.direction} than
+                          average ({fieldAvgWordCount})
+                        </span>
                       )
                     ) : dailyStatsLoading ? (
-                      'Comparing…'
+                      <span className="italic text-muted">Comparing…</span>
                     ) : (
-                      'Today’s pace'
+                      <span className="italic text-muted">Today’s pace</span>
                     )}
                   </p>
                 </div>
@@ -469,30 +495,35 @@ export function DailyStats() {
                   <p className="mt-1 font-masthead text-4xl font-black tabular-nums text-ink sm:text-5xl">
                     {yourAvgWordLength != null ? yourAvgWordLength.toFixed(2) : '—'}
                   </p>
-                  <p className="mt-1.5 font-headline text-sm italic text-muted sm:text-base">
+                  <p className="mt-1.5 font-headline text-sm leading-snug tabular-nums sm:text-base">
                     {yourAvgWordLength == null ? (
-                      'No words found'
+                      <span className="italic text-muted">No words found</span>
                     ) : lengthComparison && fieldAvgWordLength != null ? (
                       lengthComparison.direction === 'same' ? (
-                        <>Right on par ({fieldAvgWordLength.toFixed(2)} avg)</>
+                        <span className="font-medium text-muted">
+                          Right on average ({fieldAvgWordLength.toFixed(2)})
+                        </span>
                       ) : (
-                        <>
-                          <span
-                            className={`font-semibold not-italic ${
-                              lengthComparison.direction === 'longer'
-                                ? 'text-accent'
-                                : 'text-ink'
-                            }`}
-                          >
-                            {lengthComparison.percent}% {lengthComparison.direction}
-                          </span>{' '}
-                          ({fieldAvgWordLength.toFixed(2)} avg)
-                        </>
+                        <span
+                          className={`font-medium ${
+                            lengthComparison.direction === 'longer'
+                              ? 'text-positive'
+                              : 'text-accent'
+                          }`}
+                        >
+                          <TrendArrow
+                            direction={
+                              lengthComparison.direction === 'longer' ? 'up' : 'down'
+                            }
+                          />
+                          {lengthComparison.percent}% {lengthComparison.direction} than
+                          average ({fieldAvgWordLength.toFixed(2)})
+                        </span>
                       )
                     ) : dailyStatsLoading ? (
-                      'Comparing…'
+                      <span className="italic text-muted">Comparing…</span>
                     ) : (
-                      'letters long'
+                      <span className="italic text-muted">letters long</span>
                     )}
                   </p>
                 </div>

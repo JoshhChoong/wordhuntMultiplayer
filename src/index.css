@@ -12,6 +12,7 @@
   --color-muted: #6f7882;
   --color-rule: #d2d6db;
   --color-accent: #d16b6b;
+  --color-positive: #1d8553;
 }
 
 /* Wide but not tall (laptops, landscape phones and tablets): too short to stack
